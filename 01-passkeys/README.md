@@ -14,6 +14,25 @@ standing in for a real passkey device/platform authenticator, so the whole flow 
 passkey, then log in with it instead of password + OTP — can be scripted and verified without
 any real hardware.
 
+## WebAuthn vs. passkeys
+
+WebAuthn is the W3C protocol/API (`navigator.credentials.create()` / `.get()`) for public-key
+authentication in browsers — how a relying party (Keycloak) and an authenticator exchange
+challenges and signed assertions. It says nothing by itself about discoverability or syncing.
+
+A **passkey** is a specific way of using WebAuthn: a credential that is **discoverable/resident**
+(stored on the authenticator, so the browser can offer "which account?" without the site asking
+for a username first — this is what powers autofill/conditional UI) and typically **synced**
+across a user's devices via a platform account (iCloud Keychain, Google Password Manager, etc.).
+
+So every passkey ceremony is a WebAuthn ceremony, but not every WebAuthn credential is a passkey.
+Keycloak's older, non-passwordless WebAuthn policy lets you register a non-resident,
+single-device WebAuthn credential (e.g. a security key as a *second factor* alongside a
+password) — that's WebAuthn, but not a passkey. This chapter's realm config sets
+`RequireResidentKey: "Yes"` and uses the `webAuthnPolicyPasswordless*` attributes specifically —
+that resident-key + passwordless combination is what makes the credential a passkey, and it's
+why the login page can offer it via autofill without the user typing a username first.
+
 ## What's in the realm
 
 - `webAuthnPolicyPasswordless*` realm attributes (`realm-exports/kc-features-demo.json`): `RpId: "localhost"`, `PasswordlessPasskeysEnabled: true`, `RequireResidentKey: "Yes"` (passkeys are discoverable/resident credentials), `UserVerificationRequirement: "required"`. This is exactly what the admin console's **Authentication → Policies → WebAuthn Passwordless Policy → Enable Passkeys** switch sets — the REST field behind that toggle is `webAuthnPolicyPasswordlessPasskeysEnabled`.
