@@ -52,6 +52,39 @@ Logged in via passkey. Landed on: http://localhost:8080/realms/kc-features-demo/
 OTP form was never shown - 2FA correctly skipped.
 ```
 
+## Trying it yourself in a real browser
+
+`npm run demo` proves the flow end-to-end, but the CDP virtual authenticator answers WebAuthn
+prompts automatically — you never see an actual passkey UI. To get the real feel of it (Touch
+ID / Windows Hello / a hardware security key), do the same flow manually in your own browser
+against the running stack.
+
+1. **Log in with password + OTP (baseline, no passkey yet).**
+   Open http://localhost:8080/realms/kc-features-demo/account/ and log in as `alice` /
+   `alice-password`. You'll be prompted for an OTP code. Generate one from the chapter folder:
+   ```
+   cd 01-passkeys
+   node --input-type=module -e "
+   import { totp } from './totp.mjs';
+   console.log(totp('BX3YRJ22AMR6RR2S'));
+   "
+   ```
+   Codes rotate every 30 seconds — if the form rejects it, re-run the command for a fresh one
+   and submit it quickly.
+
+2. **Register a passkey.**
+   Once in the Account Console, go to **Account security → Signing in** and click
+   **Set up Passkey**. Your browser/OS will show its real passkey prompt here (Touch ID,
+   Windows Hello, or a security key tap) — this is the part the scripted demo skips.
+
+3. **Log out**, then navigate back to
+   http://localhost:8080/realms/kc-features-demo/account/.
+
+4. **Log back in with the passkey.** With a passkey registered, the login page's conditional
+   UI (autofill) may offer it as soon as you focus the username field, or you'll see an
+   explicit "Sign in with a passkey" button. Confirm with Touch ID / Windows Hello / your
+   security key — no password, no OTP prompt.
+
 ## Two things that will break this if you're adapting the base realm
 
 These two bugs cost most of the time building this chapter, so they're worth calling out:
