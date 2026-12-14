@@ -7,57 +7,12 @@
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": true,
   "eventsListeners": ["jboss-logging"],
-  "defaultDefaultClientScopes": ["roles"],
-  "clientScopes": [
-    {
-      "name": "roles",
-      "description": "Built-in Keycloak scope: adds realm_access/resource_access role claims to tokens. Declared explicitly because this realm-export defines its own clientScopes list, which suppresses Keycloak's normal auto-creation of built-in scopes on import.",
-      "protocol": "openid-connect",
-      "attributes": {
-        "include.in.token.scope": "false",
-        "display.on.consent.screen": "true"
-      },
-      "protocolMappers": [
-        {
-          "name": "realm roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "user.attribute": "foo",
-            "access.token.claim": "true",
-            "claim.name": "realm_access.roles",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "id.token.claim": "false",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
-          "name": "client roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-client-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "user.attribute": "foo",
-            "access.token.claim": "true",
-            "claim.name": "resource_access.${client_id}.roles",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "id.token.claim": "false",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
-          "name": "audience resolve",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-resolve-mapper",
-          "consentRequired": false,
-          "config": {}
-        }
-      ]
-    }
-  ],
+  "webAuthnPolicyPasswordlessRpEntityName": "kc-features-demo",
+  "webAuthnPolicyPasswordlessRpId": "localhost",
+  "webAuthnPolicyPasswordlessSignatureAlgorithms": ["ES256"],
+  "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "roles": {
     "realm": [
       { "name": "kc-admin", "description": "Base realm role: administrative access in the feature-chapter walkthroughs" },
@@ -86,9 +41,15 @@
       "firstName": "Alice",
       "lastName": "Admin",
       "credentials": [
-        { "type": "password", "value": "alice-password", "temporary": false }
+        { "type": "password", "value": "alice-password", "temporary": false },
+        {
+          "type": "otp",
+          "userLabel": "Chapter 01 - baseline OTP (used to show 2FA being skipped once a passkey is registered)",
+          "secretData": "{\"value\":\"BX3YRJ22AMR6RR2S\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
       ],
-      "realmRoles": ["kc-admin", "kc-user"]
+      "realmRoles": ["kc-admin", "kc-user", "default-roles-kc-features-demo"]
     },
     {
       "username": "bob",
@@ -100,7 +61,7 @@
       "credentials": [
         { "type": "password", "value": "bob-password", "temporary": false }
       ],
-      "realmRoles": ["kc-user"]
+      "realmRoles": ["kc-user", "default-roles-kc-features-demo"]
     }
   ]
 }

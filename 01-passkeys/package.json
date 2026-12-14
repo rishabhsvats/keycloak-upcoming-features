@@ -1,0 +1,12 @@
+{
+  "name": "01-passkeys-demo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "demo": "node passkey-demo.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.48.0"
+  }
+}
