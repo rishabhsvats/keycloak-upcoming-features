@@ -1,0 +1,106 @@
+{
+  "realm": "kc-features-demo",
+  "enabled": true,
+  "displayName": "Keycloak 26 Feature Highlights",
+  "sslRequired": "none",
+  "eventsEnabled": true,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "eventsListeners": ["jboss-logging"],
+  "defaultDefaultClientScopes": ["roles"],
+  "clientScopes": [
+    {
+      "name": "roles",
+      "description": "Built-in Keycloak scope: adds realm_access/resource_access role claims to tokens. Declared explicitly because this realm-export defines its own clientScopes list, which suppresses Keycloak's normal auto-creation of built-in scopes on import.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "foo",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "client roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "foo",
+            "access.token.claim": "true",
+            "claim.name": "resource_access.${client_id}.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience resolve",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-resolve-mapper",
+          "consentRequired": false,
+          "config": {}
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      { "name": "kc-admin", "description": "Base realm role: administrative access in the feature-chapter walkthroughs" },
+      { "name": "kc-user", "description": "Base realm role: ordinary user access in the feature-chapter walkthroughs" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kc-basics-client",
+      "name": "Base - Basics",
+      "description": "Minimal public client for curl/CLI Direct Grant logins, used as a starting point by feature chapters that just need a token",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "redirectUris": ["http://localhost:8080/*"],
+      "defaultClientScopes": ["roles"]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "alice@kc-features-demo.local",
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "alice-password", "temporary": false }
+      ],
+      "realmRoles": ["kc-admin", "kc-user"]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bob@kc-features-demo.local",
+      "firstName": "Bob",
+      "lastName": "User",
+      "credentials": [
+        { "type": "password", "value": "bob-password", "temporary": false }
+      ],
+      "realmRoles": ["kc-user"]
+    }
+  ]
+}

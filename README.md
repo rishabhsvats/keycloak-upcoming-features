@@ -1,1 +1,46 @@
 # keycloak-upcoming-features
+
+Hands-on chapters for the notable Keycloak/RHBK features released between 26.0 and 26.8. One `podman-compose up` brings up a seeded Red Hat build of Keycloak (RHBK) instance; each chapter extends the same base realm with exactly the config its feature needs, and proves the feature works with a curl/CLI walkthrough. See [GLOSSARY.md](GLOSSARY.md) for shared terminology, and `keycloak-26-feature-highlights.md` for the source list this project works through.
+
+## Quickstart
+
+```
+podman-compose up
+```
+
+Then open the admin console at http://localhost:8080 and log in with `admin` / `admin`. The base realm `kc-features-demo` is imported automatically, with a `kc-basics-client` public client and two users (`alice` / `alice-password`, admin; `bob` / `bob-password`, regular user).
+
+**Note on versions**: RHBK's latest released stream is **26.6** — there is no RHBK 26.8 yet, even though the source feature list covers upstream Keycloak features through 26.8. Chapters run against RHBK 26.6 by default; a chapter whose feature isn't yet available in RHBK 26.6 says so and uses community Keycloak (`quay.io/keycloak/keycloak:26.8.2`) instead, with a note explaining why.
+
+## Chapters
+
+### Authentication & Credentials
+1. Passkeys — *not yet written*
+2. Step-up authentication — *not yet written*
+3. Recovery codes — *not yet written*
+
+### Client & Token Security
+4. DPoP — *not yet written*
+5. Federated client authentication — *not yet written*
+6. Standard Token Exchange V2 — *not yet written*
+7. JWT Authorization Grant — *not yet written*
+8. FAPI 2.0 — *not yet written*
+
+### Admin & Governance
+9. Fine-Grained Admin Permissions V2 — *not yet written*
+10. Workflows (Identity Governance & Administration) — *not yet written*
+11. Identity Brokering API v2 — *not yet written*
+
+### Operations & High Availability
+12. Zero-downtime rolling updates — *not yet written*
+13. Keycloak Test Framework — *not yet written*
+14. Multi-cluster v2 / stateless mode (runbook, not a live walkthrough) — *not yet written*
+
+### Interoperability & Standards
+15. SSF Transmitter support — *not yet written*
+16. OpenID AuthZEN Authorization API 1.0 — *not yet written*
+17. Native SCIM 2.0 API — *not yet written*
+
+## Scope
+
+Out of scope for this project: a shared demo app/UI (chapters are README + curl walkthroughs only), features mentioned only in `keycloak-26-feature-highlights.md`'s trailing notes but not its numbered list (e.g. Organizations, Rotate client secrets), and a live build of chapter 14's multi-cluster deployment (it ships as a ready-to-execute runbook instead).

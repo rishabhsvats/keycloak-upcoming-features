@@ -1,0 +1,13 @@
+version: "3.8"
+
+services:
+  keycloak:
+    image: registry.redhat.io/rhbk/keycloak-rhel9:26.6
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./realm-exports:/opt/keycloak/data/import:Z
