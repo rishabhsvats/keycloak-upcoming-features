@@ -1,0 +1,64 @@
+# Keycloak Upcoming Features
+
+A repo that teaches each notable Keycloak 26.0–26.8 feature hands-on: one numbered **feature chapter** per feature, each proving the feature works against a shared local RHBK instance.
+
+## Language
+
+**Feature chapter**:
+A numbered top-level folder (e.g. `01-passkeys/`) covering exactly one feature from `keycloak-26-feature-highlights.md`, containing a `README.md` with a short context blurb, exact setup steps, and a curl/CLI walkthrough. The unit this project is built one of at a time.
+_Avoid_: module, section, lesson
+
+**Hands-on walkthrough**:
+A feature chapter's proof that the feature works: concrete CLI/curl commands run against the **base stack**, with real request/response output, no SPA or backend demo app involved.
+_Avoid_: demo, tutorial
+
+**Runbook**:
+A chapter's destination when a feature can't be exercised on the **base stack** — exact steps and manifests written to be executed later against real infrastructure (currently only **Multi-cluster v2**, against a 2-OpenShift-cluster deployment), not run live within this project.
+_Avoid_: plan, spec (a runbook is executable steps, not a decision document)
+
+**Base stack**:
+The one shared `podman-compose.yml` (RHBK from `registry.redhat.io`, pinned to 26.8) plus one shared **base realm export**, extended incrementally as each feature chapter needs new realm/client config. Every chapter except Multi-cluster v2 runs against it.
+_Avoid_: local setup, demo environment
+
+**Base realm export**:
+The single realm JSON file under version control that accumulates the realm/client/flow configuration each feature chapter adds, imported into the **base stack** on startup.
+_Avoid_: seed data, demo realm
+
+**RHBK**:
+Red Hat build of Keycloak — the subscription-entitled distribution used throughout this project (`registry.redhat.io` images), as opposed to community Keycloak (`quay.io/keycloak/keycloak`). Chapters write setup steps against RHBK; most apply unchanged to community Keycloak except where a feature is RHBK/enterprise-gated.
+_Avoid_: Red Hat Keycloak, Keycloak (ambiguous)
+
+## Keycloak domain terms used across chapters
+
+**ACR (Authentication Context Class Reference)**:
+A value on a token or client policy stating which authentication method/strength was used or required; the mechanism behind **step-up authentication**.
+
+**Step-up authentication**:
+Requiring a higher **ACR** (stronger auth, e.g. 2FA) for a specific client or action beyond what the user's existing session already satisfies.
+
+**DPoP (Demonstrating Proof-of-Possession)**:
+A mechanism binding an access token to a client-held key, so a stolen token alone can't be replayed by another party.
+
+**FAPI 2.0**:
+The Financial-grade API Security Profile — a stricter, standardized set of OAuth2/OIDC client requirements (message signing, PKCE, specific response types) aimed at high-assurance use cases.
+
+**Token Exchange V2 (Standard Token Exchange, RFC 8693)**:
+The current, fully supported, same-realm, client-to-client token exchange flow — distinct from the deprecated legacy V1 flow, which also covered impersonation and cross-realm/external exchange.
+
+**FGAP (Fine-Grained Admin Permissions) V2**:
+The admin authorization model letting specific admin privileges be scoped to specific users/groups/clients/roles, instead of granting broad built-in admin roles.
+
+**Workflows (IGA)**:
+YAML-defined realm automations — user/client lifecycle tasks triggered by events, conditions, or schedules.
+
+**SSF (Shared Signals Framework) transmitter**:
+A role Keycloak can play, pushing signed Security Event Tokens (SETs) to subscribers for CAEP/RISC event profiles (e.g. a session revoked elsewhere).
+
+**AuthZEN**:
+OpenID's vendor-neutral authorization decision API, letting an external Policy Enforcement Point ask a Policy Decision Point "is this action allowed?" in a standard request/response shape.
+
+**SCIM (System for Cross-domain Identity Management)**:
+A standard protocol for provisioning users/groups into Keycloak from an external IdP or HR system; Keycloak's native support is inbound only (no outbound push).
+
+**Stateless mode (Multi-cluster v2)**:
+Storing volatile session/auth-flow state (auth sessions, action tokens, login failure counters) in the database instead of a cross-datacenter replicated Infinispan cache — the mechanism this project's **runbook** for Multi-cluster v2 demonstrates the configuration of.
