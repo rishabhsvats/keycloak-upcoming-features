@@ -14,7 +14,8 @@
   "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "attributes": {
-    "acr.loa.map": "{\"silver\":\"1\",\"gold\":\"2\"}"
+    "acr.loa.map": "{\"silver\":\"1\",\"gold\":\"2\"}",
+    "acr.uri.map": "{\"silver\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport\",\"gold\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken\"}"
   },
   "browserFlow": "browser-step-up",
   "roles": {
@@ -37,6 +38,23 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "minimum.acr.value": "silver"
+      }
+    },
+    {
+      "clientId": "kc-saml-sp",
+      "name": "Chapter 02 - SAML Step-up SP",
+      "description": "Minimal unsigned SAML SP proving step-up-authentication-saml: sends an AuthnRequest with RequestedAuthnContext against the shared browser-step-up flow.",
+      "protocol": "saml",
+      "enabled": true,
+      "publicClient": false,
+      "redirectUris": ["http://localhost:4000/saml/acs"],
+      "attributes": {
+        "saml_assertion_consumer_url_post": "http://localhost:4000/saml/acs",
+        "saml_name_id_format": "username",
+        "saml.authnstatement": "true",
+        "saml.client.signature": "false",
+        "saml.server.signature": "false",
+        "saml.encrypt": "false"
       }
     }
   ],

@@ -118,19 +118,69 @@ request to it implicitly requests that ACR without the caller specifying `acr_va
 not used in this chapter's walkthrough, but worth knowing about when a client should always demand
 a baseline level.
 
-## The SAML extension (26.6/26.7)
+## The SAML extension (26.6/26.7): a real, verified walkthrough
 
 Step-up authentication originally only worked for OIDC clients. **Step-up Authentication SAML**
-(a Keycloak feature flag, `STEP_UP_AUTHENTICATION_SAML`, enabled by default once the base
-`STEP_UP_AUTHENTICATION` feature is) extends the realm's ACR-to-LoA mapping table with a third,
-SAML-specific column: a URI that maps a `AuthnContextClassRef` value a SAML client requests to the
-same numeric LoA levels OIDC clients reach via `acr_values`/`claims`. In other words, a SAML
-service provider can ask for a specific `<samlp:RequestedAuthnContext>` URI in its
-`AuthnRequest`, and Keycloak resolves that URI to an LoA using this mapping the same way it
-resolves `acr_values` — so the *same* `browser-step-up` flow built here would honor a step-up
-request from a SAML client too, once its URI is added to the mapping. This chapter's hands-on
-walkthrough only exercises the OIDC path (`kc-basics-client`); no SAML client is set up here, as
-scoped by the ticket.
+is this chapter's actually-new piece for 26.x: upstream Keycloak shipped it as a **preview**
+feature (`step-up-authentication-saml`) in 26.6, then promoted it to a **supported** (but
+still disabled-by-default) feature in 26.7. RHBK 26.6 predates the feature entirely, so this
+section switches to **community Keycloak 26.8.2** with the feature explicitly turned on — the
+only part of this chapter that doesn't run against the shared RHBK base stack:
+
+```
+podman-compose -f ../podman-compose.yml -f podman-compose.saml.yml up -d
+```
+
+(`podman-compose.saml.yml` overrides the image to `quay.io/keycloak/keycloak:26.8.2` and the
+command to `start-dev --import-realm --features=step-up-authentication-saml`.)
+
+### What's in the realm for SAML
+
+- **`attributes.acr.uri.map`**: `{"silver":"urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport","gold":"urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken"}`
+  — a **second, separate** realm attribute (`Constants.ACR_URI_MAP`, literal key `acr.uri.map`)
+  alongside the existing `acr.loa.map`. This is the realm attribute the admin console's third
+  "URI" column writes to. **It does not merge into `acr.loa.map`** — see gotchas below for why
+  that distinction matters.
+- **`kc-saml-sp`**: a new, unsigned SAML client (`protocol: "saml"`) with
+  `saml.client.signature: "false"` and `saml.server.signature: "false"` (no key material needed
+  for this demo — the script decodes the response itself instead of running a real ACS server),
+  and `saml_assertion_consumer_url_post` pointing at a URL that's never actually served.
+
+### `./saml-step-up-demo.sh silver` / `gold`
+
+The script builds a `<samlp:AuthnRequest>` with a `<samlp:RequestedAuthnContext Comparison="exact">`
+naming one of the two URIs above, deflates + base64-encodes it for the HTTP-Redirect binding, GETs
+the realm's `/protocol/saml` endpoint with it (driving the **same** `browser-step-up` flow the OIDC
+walkthrough uses — the flow is protocol-agnostic), handles the resulting login form (and OTP form,
+if triggered) exactly like `step-up-demo.sh`, then — since Keycloak responds with an HTTP-POST
+binding (an HTML page that auto-submits a `SAMLResponse` to the ACS URL) — scrapes that hidden
+field itself, base64-decodes it, and extracts `<AuthnContextClassRef>` from the assertion.
+
+```
+########## SILVER ##########
+=== 1. Build and send a SAML AuthnRequest requesting RequestedAuthnContext=urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport ===
+=== 2. POST username + password ===
+>>> No step-up: login completed with password alone
+=== 3. Extract and decode the SAMLResponse from the auto-submitting POST-binding page ===
+AuthnContextClassRef in SAML response: urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport
+
+########## GOLD ##########
+=== 1. Build and send a SAML AuthnRequest requesting RequestedAuthnContext=urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken ===
+=== 2. POST username + password ===
+>>> Step-up triggered: OTP form shown after password
+    Submitting TOTP code: 818621
+=== 3. Extract and decode the SAMLResponse from the auto-submitting POST-binding page ===
+AuthnContextClassRef in SAML response: urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken
+```
+
+Same realm, same `browser-step-up` flow, same user — a SAML `RequestedAuthnContext` triggers
+exactly the OTP step-up an OIDC `acr_values=gold` request does, and the returned assertion's
+`AuthnContextClassRef` reflects whichever level was actually reached, proving the SAML extension
+rides on the same LoA machinery as the OIDC path rather than being a separate implementation.
+
+Tear down this override stack with
+`podman-compose -f ../podman-compose.yml -f podman-compose.saml.yml down` before going back to the
+RHBK 26.6 base stack for the rest of this repo.
 
 ## Gotchas
 
@@ -150,3 +200,14 @@ scoped by the ticket.
    `"acr"` to it, tokens issued to this client never carry an `acr` claim at all, regardless of how
    correctly the flow and realm ACR mapping are configured. Always add `"acr"` explicitly if you
    need to inspect ACR/LoA behavior like this chapter does.
+4. **The SAML URI-to-LoA mapping is a *second* realm attribute, not extra keys in `acr.loa.map`.**
+   It's tempting to add SAML `AuthnContextClassRef` URIs directly as keys into `acr.loa.map` (it's
+   just a JSON map, nothing stops you) — this *imports* fine and produces no error, but Keycloak's
+   realm-level `AcrUtils.getUriLoaMap()` only joins `acr.loa.map` (ACR name → LoA) with a
+   **separate** `acr.uri.map` (ACR name → URI) attribute to build the ACR-string-to-URI-to-LoA
+   three-column mapping the SAML path actually uses. Putting URIs straight into `acr.loa.map`
+   leaves `acr.uri.map` empty, so the join finds nothing, every requested `AuthnContextClassRef`
+   fails to resolve, and every login silently returns `AuthnContextClassRef:
+   urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified` with no step-up at all and no error anywhere
+   — this was the first thing this chapter's SAML walkthrough got wrong, and nothing in the logs
+   flags it.

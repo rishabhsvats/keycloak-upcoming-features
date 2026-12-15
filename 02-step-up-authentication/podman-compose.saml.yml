@@ -1,0 +1,14 @@
+version: "3.8"
+
+# Compose override for the SAML step-up walkthrough only. step-up-authentication-saml is a
+# DEFAULT-type (supported, not preview) Keycloak feature as of 26.7/26.8, but it ships disabled
+# by default and RHBK 26.6 predates it entirely, so this chapter's SAML section switches to
+# community Keycloak 26.8.2 with the feature explicitly enabled. The OIDC walkthrough in this
+# same chapter still runs fine against the RHBK 26.6 base stack (no override needed for it).
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.saml.yml up -d
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --import-realm --features=step-up-authentication-saml
