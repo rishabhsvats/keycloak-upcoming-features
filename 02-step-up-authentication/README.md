@@ -43,8 +43,9 @@ a token and inspect its `acr` claim.
 - **`kc-basics-client`** gets `standardFlowEnabled: true` (so it can drive a browser/authorization
   code login, not just Direct Grant), a `pkce.code.challenge.method: "S256"` attribute, a
   `minimum.acr.value: "silver"` attribute (every login to this client requires at least password),
-  and `"acr"` added to its `defaultClientScopes` (without it the token has no `acr` claim at all
-  — see gotchas below).
+  `"acr"` added to its `defaultClientScopes` (without it the token has no `acr` claim at all
+  — see gotchas below), and (for the demo app below) `"profile"` added too (so `preferred_username`
+  shows up in the ID token) plus `http://localhost:4001/callback` added to `redirectUris`.
 
 ## Why the flow is structured this way
 
@@ -181,6 +182,40 @@ rides on the same LoA machinery as the OIDC path rather than being a separate im
 Tear down this override stack with
 `podman-compose -f ../podman-compose.yml -f podman-compose.saml.yml down` before going back to the
 RHBK 26.6 base stack for the rest of this repo.
+
+## Real-world scenario: a small demo app
+
+The curl and SAML walkthroughs above prove the mechanism; they don't give much feel for *why*
+step-up matters day to day. `app/` is a small "bank-like" Node/Express app that puts the same
+`browser-step-up` flow behind two realistic actions:
+
+- **View profile** (`/profile`) — low-value, reachable as soon as you're logged in at "silver"
+  (password only).
+- **Wire transfer settings** (`/wire-transfer`) — high-value, requires "gold". If the session's
+  `acr` claim isn't already "gold", the app redirects back to Keycloak with `acr_values=gold`;
+  because the "gold" LoA condition has `max-age: 0`, this re-prompts for OTP *every time*,
+  regardless of how long the "silver" SSO session has been alive.
+
+It authenticates against the same `kc-basics-client` used by the curl walkthrough — an
+authorization-code + PKCE login, a signed-ID-token check against the realm's JWKS, and the `acr`
+claim read straight out of the verified ID token. See `app/README.md` for setup/run instructions.
+
+```
+podman-compose up -d
+cd 02-step-up-authentication/app && npm install && npm start
+```
+
+Then, in a browser, go to http://localhost:4001/, log in as `alice` / `alice-password`, view the
+profile page (no step-up), then click through to "wire transfer settings" — you'll be bounced
+back to Keycloak for an OTP before the page renders. Verified end-to-end with a scripted headless
+run (Playwright, same approach as Chapter 01): login → profile (acr=silver, no prompt) → click
+wire-transfer → redirected to Keycloak → OTP form shown directly (SSO cookie already covers
+username/password) → submit TOTP → lands on wire-transfer (acr=gold) → profile still reachable
+afterwards without re-prompting.
+
+**Further reading**: two articles on step-up authentication in Keycloak by this repo's author:
+- [Step-up authentication in Keycloak](https://medium.com/@rishabhsvats/step-up-authentication-in-keycloak-a1de715e5b28)
+- [Client-based step-up authentication in Keycloak](https://medium.com/@rishabhsvats/client-based-step-up-authentication-in-keycloak-331c0e2e3f19)
 
 ## Gotchas
 

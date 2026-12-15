@@ -1,0 +1,14 @@
+{
+  "name": "02-step-up-demo-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "jose": "^5.9.0"
+  }
+}
