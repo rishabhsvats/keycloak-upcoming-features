@@ -80,16 +80,12 @@ against the running stack.
 
 1. **Log in with password + OTP (baseline, no passkey yet).**
    Open http://localhost:8080/realms/kc-features-demo/account/ and log in as `alice` /
-   `alice-password`. You'll be prompted for an OTP code. Generate one from the chapter folder:
+   `alice-password`. You'll be prompted for an OTP code. Generate one from the repo root:
    ```
-   cd 01-passkeys
-   node --input-type=module -e "
-   import { totp } from './totp.mjs';
-   console.log(totp('BX3YRJ22AMR6RR2S'));
-   "
+   node generate-otp.mjs
    ```
    Codes rotate every 30 seconds — if the form rejects it, re-run the command for a fresh one
-   and submit it quickly.
+   (or use `node generate-otp.mjs --watch` to keep one printing live) and submit it quickly.
 
 2. **Register a passkey.**
    Once in the Account Console, go to **Account security → Signing in** and click

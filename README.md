@@ -8,7 +8,7 @@ Hands-on chapters for the notable Keycloak/RHBK features released between 26.0 a
 podman-compose up
 ```
 
-Then open the admin console at http://localhost:8080 and log in with `admin` / `admin`. The base realm `kc-features-demo` is imported automatically, with a `kc-basics-client` public client and two users (`alice` / `alice-password`, admin; `bob` / `bob-password`, regular user).
+Then open the admin console at http://localhost:8080 and log in with `admin` / `admin`. The base realm `kc-features-demo` is imported automatically, with a `kc-basics-client` public client and two users (`alice` / `alice-password`, admin; `bob` / `bob-password`, regular user). `alice` also has a pre-seeded OTP credential — run `node generate-otp.mjs` (or `--watch` to keep one printing live) from the repo root to generate a code for her whenever a chapter's walkthrough needs one.
 
 **Note on versions**: RHBK's latest released stream is **26.6** — there is no RHBK 26.8 yet, even though the source feature list covers upstream Keycloak features through 26.8. Chapters run against RHBK 26.6 by default; a chapter whose feature isn't yet available in RHBK 26.6 says so and uses community Keycloak (`quay.io/keycloak/keycloak:26.8.2`) instead, with a note explaining why.
 
