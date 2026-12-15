@@ -1,0 +1,152 @@
+# Chapter 02: Step-up authentication
+
+**Step-up authentication** lets a single realm demand different authentication strength for
+different situations — a low-value action might accept password-only, while a higher-value one
+(viewing a payment method, changing security settings) forces a second factor, even for a user
+who already has a valid session. Keycloak implements this via **ACR** (Authentication Context
+Class Reference) and **LoA** (Level of Authentication): the realm maps named/numeric ACR values
+to numeric LoA levels, authentication flows are built so that reaching a given LoA requires
+specific credentials, and a client's authorization request asks for the ACR it needs via the
+`acr_values` or `claims` parameter.
+
+Unlike passkeys, there's no browser-only ceremony involved here — step-up operates on the normal
+authorization code (browser) login, so this chapter drives the whole thing with curl: GET the
+authorization endpoint, POST the login form, optionally POST an OTP, then exchange the code for
+a token and inspect its `acr` claim.
+
+## What's in the realm
+
+- **`attributes.acr.loa.map`** (realm attribute): `{"silver":"1","gold":"2"}` — maps the named ACR
+  values this chapter uses to numeric LoA levels. This is the exact field the admin console's
+  *Realm settings → General → User registration* ACR-to-LoA mapping table writes to.
+- **`browserFlow: "browser-step-up"`**: a realm-level override pointing at a custom copy of the
+  built-in `browser` flow (`authenticationFlows` in the realm export), structured like this:
+
+  ```
+  browser-step-up (top level)
+  ├─ Cookie                           ALTERNATIVE
+  ├─ Identity Provider Redirector     ALTERNATIVE
+  └─ forms                            ALTERNATIVE
+     ├─ silver subflow                CONDITIONAL
+     │  ├─ Condition - Level of Authentication (level=1, max-age=36000)   REQUIRED
+     │  └─ Username Password Form                                         REQUIRED
+     └─ gold subflow                  CONDITIONAL
+        ├─ Condition - Level of Authentication (level=2, max-age=0)       REQUIRED
+        └─ OTP Form                                                       REQUIRED
+  ```
+
+  The `Condition - Level of Authentication` executions use provider ID
+  `conditional-level-of-authentication`, configured via `authenticatorConfig` entries with keys
+  `loa-condition-level` and `loa-max-age` (the literal config property names Keycloak's
+  `ConditionalLoaAuthenticatorFactory` declares).
+
+- **`kc-basics-client`** gets `standardFlowEnabled: true` (so it can drive a browser/authorization
+  code login, not just Direct Grant), a `pkce.code.challenge.method: "S256"` attribute, a
+  `minimum.acr.value: "silver"` attribute (every login to this client requires at least password),
+  and `"acr"` added to its `defaultClientScopes` (without it the token has no `acr` claim at all
+  — see gotchas below).
+
+## Why the flow is structured this way
+
+The password form lives **inside** the "silver" conditional subflow, not before it. This mirrors
+Keycloak's own `LevelOfAssuranceFlowTest` test fixture, and it matters: `ConditionalLoaAuthenticator`
+treats a session that has never reached *any* LoA as automatically under-authenticated,
+regardless of what ACR was actually requested — so if nothing records LoA 1 after the password
+step, the "gold" condition would unconditionally force OTP on every single login, request silver
+or not. Nesting the password form inside the "silver" gate means finishing that subflow always
+records LoA 1 (`max-age: 36000`, matching the default SSO Session Max, so it's remembered for the
+session), giving the "gold" condition after it a real baseline to compare the request against.
+`max-age: 0` on "gold" means that level is never considered "already satisfied" by a past
+authentication — it must be proven fresh every time it's requested.
+
+## Setup
+
+```
+podman-compose up -d
+cd 02-step-up-authentication
+./step-up-demo.sh silver
+./step-up-demo.sh gold
+```
+
+The script does, against the running base stack:
+1. `GET /protocol/openid-connect/auth` with `client_id=kc-basics-client`, `response_type=code`,
+   PKCE (`S256`), and `acr_values=<silver|gold>`.
+2. Scrapes the login form and `POST`s `alice` / `alice-password`.
+3. If the response shows the OTP form, computes a TOTP code against the baseline secret seeded in
+   Chapter 01 (`BX3YRJ22AMR6RR2S`) and `POST`s it.
+4. Exchanges the resulting authorization code for tokens and decodes the `acr` claim from the ID
+   token.
+
+### `./step-up-demo.sh silver` — requested ACR already satisfied by password alone
+
+```
+=== 1. GET the authorization endpoint, requesting acr_values=silver ===
+=== 2. POST username + password ===
+>>> No step-up: login completed with password alone
+=== 3. Exchange the authorization code for tokens ===
+id_token acr claim: silver
+```
+
+### `./step-up-demo.sh gold` — requested ACR exceeds the session, OTP required
+
+```
+=== 1. GET the authorization endpoint, requesting acr_values=gold ===
+=== 2. POST username + password ===
+>>> Step-up triggered: OTP form shown after password
+    Submitting TOTP code: 861189
+=== 3. Exchange the authorization code for tokens ===
+id_token acr claim: gold
+```
+
+Both requests go to the same client, same user, same flow — the only difference is the
+`acr_values` query parameter, and the server enforces the right factor count for the level asked.
+
+## Requesting ACR: `acr_values` vs. the `claims` parameter
+
+OIDC gives two ways to ask for an ACR on the authorization request:
+
+- **`acr_values=gold`** (used above) — a space-separated list of acceptable ACR values, treated as
+  a **non-essential** ("I'd prefer this, but don't fail if you can't give it to me") hint.
+- **`claims={"id_token":{"acr":{"essential":true,"value":"gold"}}}`** (URL-encoded) — the same
+  request but marked **essential**. This repo verified both forms trigger the same step-up
+  behavior for an authenticated request; `claims` is the only way to mark the requirement as
+  essential, and is also how a *list* of acceptable values (`"values": [...]`) instead of a single
+  one would be expressed.
+
+A client can also set a **`default.acr.values`** attribute (e.g. `"silver"`) so every authorization
+request to it implicitly requests that ACR without the caller specifying `acr_values` at all —
+not used in this chapter's walkthrough, but worth knowing about when a client should always demand
+a baseline level.
+
+## The SAML extension (26.6/26.7)
+
+Step-up authentication originally only worked for OIDC clients. **Step-up Authentication SAML**
+(a Keycloak feature flag, `STEP_UP_AUTHENTICATION_SAML`, enabled by default once the base
+`STEP_UP_AUTHENTICATION` feature is) extends the realm's ACR-to-LoA mapping table with a third,
+SAML-specific column: a URI that maps a `AuthnContextClassRef` value a SAML client requests to the
+same numeric LoA levels OIDC clients reach via `acr_values`/`claims`. In other words, a SAML
+service provider can ask for a specific `<samlp:RequestedAuthnContext>` URI in its
+`AuthnRequest`, and Keycloak resolves that URI to an LoA using this mapping the same way it
+resolves `acr_values` — so the *same* `browser-step-up` flow built here would honor a step-up
+request from a SAML client too, once its URI is added to the mapping. This chapter's hands-on
+walkthrough only exercises the OIDC path (`kc-basics-client`); no SAML client is set up here, as
+scoped by the ticket.
+
+## Gotchas
+
+1. **`description` fields in realm-export `authenticationFlows` are capped at 255 characters** —
+   RHBK's `AUTHENTICATION_FLOW.DESCRIPTION` column is a `VARCHAR(255)`. A longer description
+   fails the whole realm import with a SQL error (`Value too long for column`) and the container
+   exits; the error only shows up in container logs, not anywhere in the Admin Console.
+2. **Don't mix `REQUIRED` and `ALTERNATIVE` executions as siblings in the same flow/subflow.**
+   Keycloak logs `REQUIRED and ALTERNATIVE elements at same level! Those alternative executions
+   will be ignored` and then fails authentication with a generic `invalid_user_credentials`/"We are
+   sorry..." page that has nothing to do with the actual password — the real cause only appears as
+   a `WARN` in server logs. This chapter's first draft put the step-up subflow as a `REQUIRED`
+   sibling of the `ALTERNATIVE` forms subflow at the top level; the fix was nesting the step-up
+   conditionals *inside* `forms` instead.
+3. **A client's `defaultClientScopes` list is literal, not additive.** `kc-basics-client` already
+   narrows this to just `["roles"]` (from the base stack scaffold) — without explicitly adding
+   `"acr"` to it, tokens issued to this client never carry an `acr` claim at all, regardless of how
+   correctly the flow and realm ACR mapping are configured. Always add `"acr"` explicitly if you
+   need to inspect ACR/LoA behavior like this chapter does.

@@ -13,6 +13,10 @@
   "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
   "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
+  "attributes": {
+    "acr.loa.map": "{\"silver\":\"1\",\"gold\":\"2\"}"
+  },
+  "browserFlow": "browser-step-up",
   "roles": {
     "realm": [
       { "name": "kc-admin", "description": "Base realm role: administrative access in the feature-chapter walkthroughs" },
@@ -23,13 +27,79 @@
     {
       "clientId": "kc-basics-client",
       "name": "Base - Basics",
-      "description": "Minimal public client for curl/CLI Direct Grant logins, used as a starting point by feature chapters that just need a token",
+      "description": "Minimal public client for curl/CLI Direct Grant logins, used as a starting point by feature chapters that just need a token. Chapter 02 also enables the standard (authorization code) flow on it to drive a browser login over curl.",
       "enabled": true,
       "publicClient": true,
       "directAccessGrantsEnabled": true,
-      "standardFlowEnabled": false,
+      "standardFlowEnabled": true,
       "redirectUris": ["http://localhost:8080/*"],
-      "defaultClientScopes": ["roles"]
+      "defaultClientScopes": ["roles", "acr"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "minimum.acr.value": "silver"
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "browser-step-up",
+      "description": "Chapter 02: copy of the built-in browser flow with an added Level-of-Authentication step-up subflow, so a login can be challenged for OTP only when a higher ACR is requested than the session already satisfies.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false },
+        { "authenticator": "identity-provider-redirector", "requirement": "ALTERNATIVE", "priority": 25, "userSetupAllowed": false, "authenticatorFlow": false },
+        { "requirement": "ALTERNATIVE", "priority": 30, "authenticatorFlow": true, "flowAlias": "browser-step-up forms" }
+      ]
+    },
+    {
+      "alias": "browser-step-up forms",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "requirement": "CONDITIONAL", "priority": 10, "authenticatorFlow": true, "flowAlias": "browser-step-up silver" },
+        { "requirement": "CONDITIONAL", "priority": 20, "authenticatorFlow": true, "flowAlias": "browser-step-up gold" }
+      ]
+    },
+    {
+      "alias": "browser-step-up silver",
+      "description": "Satisfies ACR 'silver' (LoA 1) with the password form itself, giving 'gold' below a baseline LoA to compare against instead of 'no LoA yet' (which would always force OTP).",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-level-of-authentication", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false, "authenticatorConfig": "loa-silver" },
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false, "authenticatorFlow": false }
+      ]
+    },
+    {
+      "alias": "browser-step-up gold",
+      "description": "Satisfies ACR 'gold' (LoA 2): requires OTP on top of the password already given in the forms subflow, only when the authorization request's acr_values asked for gold.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-level-of-authentication", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false, "authenticatorConfig": "loa-gold" },
+        { "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false, "authenticatorFlow": false }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "loa-silver",
+      "config": {
+        "loa-condition-level": "1",
+        "loa-max-age": "36000"
+      }
+    },
+    {
+      "alias": "loa-gold",
+      "config": {
+        "loa-condition-level": "2",
+        "loa-max-age": "0"
+      }
     }
   ],
   "users": [
