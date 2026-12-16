@@ -29,6 +29,22 @@ npm start
 
 Then open http://localhost:4001/.
 
+## Recovery codes as a real-world OTP fallback (Chapter 03)
+
+`wire-transfer-recovery-code-demo.sh` drives the app itself (not Keycloak directly) through its
+normal, unmodified redirects to show [Chapter 03: Recovery codes](../../03-recovery-codes/README.md)
+in a realistic shape: alice logs into the app, visits `/wire-transfer`, gets bounced into the
+gold-ACR step-up, and — simulating a lost authenticator app — picks "Try Another Way" →
+"Recovery Authentication Code" instead of OTP. The app needs no code changes to support this;
+Keycloak's own hosted login screens already offer the recovery-code form as an ALTERNATIVE to OTP
+(wired into the `browser-step-up gold` subflow in the chapter's realm export), so any client
+redirecting into a gold-ACR login already gets this fallback for free.
+
+```
+# with the base stack and `npm start` both running
+./wire-transfer-recovery-code-demo.sh
+```
+
 ## Notes
 
 - Session cookie secret and the in-memory session store are hardcoded/ephemeral — fine for a

@@ -83,6 +83,15 @@ Note step 2's "Server prompts for: Recovery code #2" — Keycloak had already ad
 already asking for the *next* code; submitting the stale code #1 against it is what produces the
 rejection.
 
+## Real-world fallback in the Chapter 02 demo app
+
+[Chapter 02's demo app](../02-step-up-authentication/app/README.md) needs no code changes to pick
+up recovery codes: it just redirects into Keycloak's hosted login whenever its `/wire-transfer`
+page demands a fresh gold ACR, and that hosted login already offers Recovery Authentication Code
+as an ALTERNATIVE to OTP (see "What's in the realm" above). The app's
+`wire-transfer-recovery-code-demo.sh` drives that exact scenario — alice "loses" her authenticator
+app mid-wire-transfer and finishes the step-up with a recovery code instead.
+
 ## Gotchas
 
 - The generated-codes setup page round-trips the actual codes, `generatedAt` timestamp, and

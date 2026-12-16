@@ -166,7 +166,9 @@ app.get('/wire-transfer', requireLogin, (req, res) => {
       'Wire transfer settings',
       `<div class="card">
          <p>Session ACR: <span class="badge gold">gold</span></p>
-         <p>You passed a fresh OTP check to reach this page. Beneficiary account: <b>**** 4821</b></p>
+         <p>You passed a fresh second-factor check (OTP, or a Recovery Authentication Code if
+         you couldn't reach your authenticator) to reach this page.
+         Beneficiary account: <b>**** 4821</b></p>
          <p>In a real app, this is where you'd add/change a beneficiary or move money.</p>
        </div>`,
     ),
