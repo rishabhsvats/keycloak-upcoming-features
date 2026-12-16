@@ -88,9 +88,20 @@ rejection.
 [Chapter 02's demo app](../02-step-up-authentication/app/README.md) needs no code changes to pick
 up recovery codes: it just redirects into Keycloak's hosted login whenever its `/wire-transfer`
 page demands a fresh gold ACR, and that hosted login already offers Recovery Authentication Code
-as an ALTERNATIVE to OTP (see "What's in the realm" above). The app's
-`wire-transfer-recovery-code-demo.sh` drives that exact scenario — alice "loses" her authenticator
-app mid-wire-transfer and finishes the step-up with a recovery code instead.
+as an ALTERNATIVE to OTP (see "What's in the realm" above).
+
+```
+# with the base stack up and, in a separate terminal,
+# `cd 02-step-up-authentication/app && npm install && npm start`
+cd 03-recovery-codes
+./wire-transfer-recovery-code-demo.sh
+```
+
+`wire-transfer-recovery-code-demo.sh` drives that exact scenario against the running app's own,
+unmodified redirects: alice logs into the app, visits the real `/wire-transfer` page, "loses" her
+authenticator mid-transfer, picks "Try Another Way" → "Recovery Authentication Code" at Keycloak's
+hosted login, and finishes the step-up with a recovery code instead of OTP — confirmed by
+`/wire-transfer` rendering afterward with ACR `gold`.
 
 ## Gotchas
 
