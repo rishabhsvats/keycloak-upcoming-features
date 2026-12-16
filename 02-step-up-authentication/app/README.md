@@ -35,10 +35,11 @@ This app needs no code changes to pick up [Chapter 03: Recovery codes](../../03-
 it already redirects into Keycloak's hosted login for any gold-ACR requirement, and that login
 already offers Recovery Authentication Code as an ALTERNATIVE to OTP (wired into the
 `browser-step-up gold` subflow in Chapter 03's realm export change). See
-[`03-recovery-codes/wire-transfer-recovery-code-demo.sh`](../../03-recovery-codes/wire-transfer-recovery-code-demo.sh)
-for a script that drives this app's own unmodified redirects to prove it — alice logs in here,
-visits `/wire-transfer`, gets bounced into the gold-ACR step-up, and — simulating a lost
-authenticator app — picks "Try Another Way" → "Recovery Authentication Code" instead of OTP.
+[Chapter 03's "See it live in the Chapter 02 demo app"](../../03-recovery-codes/README.md#see-it-live-in-the-chapter-02-demo-app)
+for a click-through walkthrough — alice logs in here, visits `/wire-transfer`, gets bounced into
+the gold-ACR step-up, and — simulating a lost authenticator app — picks "Try Another Way" →
+"Recovery Authentication Code" instead of OTP. The app logs each step to the console
+(`[login]`, `[callback]`, `[wire-transfer]`, ...) as you click through.
 
 ## Notes
 

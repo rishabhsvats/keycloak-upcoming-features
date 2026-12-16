@@ -55,7 +55,11 @@ ${body}
 }
 
 app.get('/', (req, res) => {
-  if (req.session.user) return res.redirect('/profile');
+  if (req.session.user) {
+    console.log(`[home] already signed in as ${req.session.user.username} (acr=${req.session.user.acr}) - redirecting to /profile`);
+    return res.redirect('/profile');
+  }
+  console.log('[home] not signed in - showing the "Log in" link');
   res.send(
     layout(
       'Step-up authentication demo',
@@ -78,6 +82,8 @@ app.get('/login', (req, res) => {
   const acr = typeof req.query.acr === 'string' ? req.query.acr : undefined;
 
   req.session.pending = { verifier, state, nonce, returnTo, acr };
+  console.log(`[login] starting authorization-code+PKCE login${acr ? ` requesting acr_values=${acr}` : ' (no acr requested)'}, returnTo=${returnTo}`);
+  console.log('[login] redirecting the browser to Keycloak\'s hosted login page - watch your browser now');
 
   const url = new URL(`${ISSUER}/protocol/openid-connect/auth`);
   url.searchParams.set('client_id', CLIENT_ID);
@@ -94,6 +100,7 @@ app.get('/login', (req, res) => {
 });
 
 app.get('/callback', async (req, res) => {
+  console.log('[callback] Keycloak redirected back with an authorization code - exchanging it for tokens');
   const pending = req.session.pending;
   if (!pending || req.query.state !== pending.state) {
     return res.status(400).send('Missing or mismatched state - start again at /login');
@@ -140,6 +147,7 @@ function requireLogin(req, res, next) {
 // (kc-basics-client's minimum.acr.value), so no extra check is needed here.
 app.get('/profile', requireLogin, (req, res) => {
   const { username, acr } = req.session.user;
+  console.log(`[profile] rendering profile for ${username} (session acr=${acr}) - no step-up required for this page`);
   res.send(
     layout(
       'Your profile',
@@ -158,9 +166,10 @@ app.get('/profile', requireLogin, (req, res) => {
 // long the SSO session has already been alive at "silver".
 app.get('/wire-transfer', requireLogin, (req, res) => {
   if (req.session.user.acr !== 'gold') {
-    console.log(`[wire-transfer] session acr=${req.session.user.acr}, not gold - redirecting to step up`);
+    console.log(`[wire-transfer] session acr=${req.session.user.acr}, not gold - forcing a step-up before showing this page`);
     return res.redirect(`/login?acr=gold&returnTo=${encodeURIComponent('/wire-transfer')}`);
   }
+  console.log(`[wire-transfer] session acr=gold - step-up already satisfied, rendering the page`);
   res.send(
     layout(
       'Wire transfer settings',
@@ -176,6 +185,7 @@ app.get('/wire-transfer', requireLogin, (req, res) => {
 });
 
 app.get('/logout', (req, res) => {
+  console.log(`[logout] destroying local session and redirecting through Keycloak's end-session endpoint`);
   const postLogout = APP_BASE;
   req.session.destroy(() => {
     const url = new URL(`${ISSUER}/protocol/openid-connect/logout`);
