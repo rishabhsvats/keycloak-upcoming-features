@@ -94,13 +94,14 @@
     },
     {
       "alias": "browser-step-up gold",
-      "description": "Satisfies ACR 'gold' (LoA 2): requires OTP on top of the password already given in the forms subflow, only when the authorization request's acr_values asked for gold.",
+      "description": "Satisfies ACR 'gold' (LoA 2): requires a second factor (OTP or, per Chapter 03, a Recovery Authentication Code as an ALTERNATIVE) on top of the password already given in the forms subflow.",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
         { "authenticator": "conditional-level-of-authentication", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false, "authenticatorConfig": "loa-gold" },
-        { "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false, "authenticatorFlow": false }
+        { "authenticator": "auth-otp-form", "requirement": "ALTERNATIVE", "priority": 20, "userSetupAllowed": false, "authenticatorFlow": false },
+        { "authenticator": "auth-recovery-authn-code-form", "requirement": "ALTERNATIVE", "priority": 21, "userSetupAllowed": false, "authenticatorFlow": false }
       ]
     }
   ],

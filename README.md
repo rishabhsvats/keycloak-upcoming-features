@@ -17,7 +17,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 ### Authentication & Credentials
 1. [Passkeys](01-passkeys/README.md)
 2. [Step-up authentication](02-step-up-authentication/README.md)
-3. Recovery codes — *not yet written*
+3. [Recovery codes](03-recovery-codes/README.md)
 
 ### Client & Token Security
 4. DPoP — *not yet written*
