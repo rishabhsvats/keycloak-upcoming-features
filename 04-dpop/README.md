@@ -95,6 +95,29 @@ HTTP 401
 HTTP 401
 ```
 
+## See it live: a real-world attacker-replay demo app
+
+[`app/`](app/) is a small Express app that makes the "why" of DPoP concrete: it holds its own
+private key in memory (the way a real client would), and shows what happens when an attacker gets
+hold of the raw access token string — off a proxy log, say — but never had access to that key.
+
+```
+podman-compose up -d
+cd 04-dpop/app
+npm install
+npm start
+```
+
+Then open `http://localhost:4002` in a browser:
+1. **Log in as bob** — the app generates an EC key pair, runs the same Direct Grant + DPoP proof
+   flow as `dpop-demo.sh`, and stores the private key only in its own session (never sent anywhere).
+2. **Profile (legit)** — the app calls UserInfo with a fresh proof signed by that same key →
+   accepted.
+3. **Simulate an attacker replaying the stolen access token** — using *only* the captured access
+   token string (no private key), the attacker tries (a) replaying it as a plain bearer token, and
+   (b) generating their own key pair and attaching a well-formed-but-wrong-key DPoP proof. Both are
+   rejected (401): the stolen token alone is worthless without the key it was bound to at issuance.
+
 ## Scope note
 
 This chapter sticks to the Direct Grant flow and UserInfo, the simplest surface to demonstrate
