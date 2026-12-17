@@ -20,7 +20,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 3. [Recovery codes](03-recovery-codes/README.md)
 
 ### Client & Token Security
-4. DPoP — *not yet written*
+4. [DPoP](04-dpop/README.md)
 5. Federated client authentication — *not yet written*
 6. Standard Token Exchange V2 — *not yet written*
 7. JWT Authorization Grant — *not yet written*

@@ -56,6 +56,19 @@
         "saml.server.signature": "false",
         "saml.encrypt": "false"
       }
+    },
+    {
+      "clientId": "kc-dpop-client",
+      "name": "Chapter 04 - DPoP",
+      "description": "Public Direct Grant client with dpop.bound.access.tokens required, so every token it issues must be bound to a client-held key via a DPoP proof.",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "defaultClientScopes": ["roles", "profile"],
+      "attributes": {
+        "dpop.bound.access.tokens": "true"
+      }
     }
   ],
   "authenticationFlows": [
