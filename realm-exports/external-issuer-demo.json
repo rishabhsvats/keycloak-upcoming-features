@@ -1,0 +1,88 @@
+{
+  "realm": "external-issuer-demo",
+  "enabled": true,
+  "displayName": "External Issuer (stand-in for a real external OIDC/SPIFFE/K8s provider)",
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "workload-a",
+      "name": "Chapter 05 - trusted external workload",
+      "description": "Stand-in external identity provider client. Its tokens are presented to kc-features-demo as a client_assertion instead of a static secret.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "workload-a-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["web-origins", "service_account", "acr", "profile", "basic", "email"],
+      "protocolMappers": [
+        {
+          "name": "audience-kc-features-demo",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "http://localhost:8080/realms/kc-features-demo",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "stable-sub-workload-a",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "sub",
+            "claim.value": "workload-a",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "workload-b",
+      "name": "Chapter 05 - untrusted workload (rejection demo)",
+      "description": "A second, untrusted workload in the same external realm - used for the rejection demo.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "workload-b-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["web-origins", "service_account", "acr", "profile", "basic", "email"],
+      "protocolMappers": [
+        {
+          "name": "audience-kc-features-demo",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "http://localhost:8080/realms/kc-features-demo",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "stable-sub-workload-b",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "sub",
+            "claim.value": "workload-b",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

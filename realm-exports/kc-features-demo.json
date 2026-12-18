@@ -69,6 +69,44 @@
       "attributes": {
         "dpop.bound.access.tokens": "true"
       }
+    },
+    {
+      "clientId": "kc-federated-client",
+      "name": "Chapter 05 - Federated client authentication",
+      "description": "Chapter 05: federated-jwt client authenticator - trusts a client_assertion from external-issuer-demo's workload-a instead of a shared secret.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "federated-jwt",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "jwt.credential.issuer": "external-issuer-demo",
+        "jwt.credential.sub": "workload-a"
+      }
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "external-issuer-demo",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": false,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "config": {
+        "issuer": "http://localhost:8080/realms/external-issuer-demo",
+        "authorizationUrl": "http://localhost:8080/realms/external-issuer-demo/protocol/openid-connect/auth",
+        "tokenUrl": "http://localhost:8080/realms/external-issuer-demo/protocol/openid-connect/token",
+        "jwksUrl": "http://localhost:8080/realms/external-issuer-demo/protocol/openid-connect/certs",
+        "userInfoUrl": "http://localhost:8080/realms/external-issuer-demo/protocol/openid-connect/userinfo",
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "supportsClientAssertions": "true",
+        "clientId": "kc-federated-client",
+        "clientSecret": "unused-not-a-real-oauth-login-just-a-trust-anchor",
+        "clientAuthMethod": "client_secret_post"
+      }
     }
   ],
   "authenticationFlows": [

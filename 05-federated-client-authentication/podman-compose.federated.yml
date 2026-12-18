@@ -1,0 +1,14 @@
+version: "3.8"
+
+# Compose override for this chapter only. Federated client authentication
+# (clientAuthenticatorType "federated-jwt") is a PREVIEW feature
+# (client-auth-federated:v1) that isn't in RHBK 26.6 at all (it's too new even
+# upstream - still preview as of Keycloak 26.8). This chapter switches to
+# community Keycloak 26.8.2 with the feature explicitly enabled.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.federated.yml up -d
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --import-realm --features=client-auth-federated
