@@ -37,51 +37,99 @@ Keycloak's own recommended replacement path for those external-facing V1 use cas
 
 ```
 podman-compose up -d
-cd 06-token-exchange-v2
-./token-exchange-demo.sh
 ```
 
-The script, against the running stack:
-1. Gets a token for `bob` from `kc-basics-client` (Direct Grant) and decodes it — `aud` already
-   lists `kc-token-exchange-client`.
-2. Exchanges it: `kc-token-exchange-client` presents the subject token plus its own
-   `client_secret` and `audience=kc-token-exchange-client` to the token endpoint using
-   `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`.
-3. Confirms the exchanged token is genuinely valid via introspection.
-4. Shows the rejection case: requesting an audience the exchanging client can't itself obtain.
+## 1. Get bob's token from kc-basics-client
 
-### Sample output
+```bash
+SUBJECT_TOKEN=$(curl -s -X POST http://localhost:8080/realms/kc-features-demo/protocol/openid-connect/token \
+  -d client_id=kc-basics-client \
+  -d grant_type=password \
+  -d username=bob \
+  -d password=bob-password \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 
-```
-=== 1. Get bob's token from kc-basics-client ===
-{
-  "azp": "kc-basics-client",
-  "aud": ["kc-token-exchange-client", "account"],
-  "sub": "85b37587-...",
-  "preferred_username": "bob",
-  ...
-}
-
-=== 2. Exchange it for a token re-audienced/re-azp'd to kc-token-exchange-client ===
-HTTP 200
-{
-  "azp": "kc-token-exchange-client",
-  "aud": "kc-token-exchange-client",
-  "sub": "85b37587-...",
-  "preferred_username": "bob",
-  ...
-}
-
-=== 3. Confirm the exchanged token is genuinely valid (introspection) ===
-{"active": true, "sub": "85b37587-...", "azp": "kc-token-exchange-client", ...}
-
-=== 4. Rejected: requesting an audience kc-token-exchange-client can't obtain itself ===
-{"error":"invalid_request","error_description":"Requested audience not available: kc-dpop-client"}
-HTTP 400
+echo "$SUBJECT_TOKEN" | cut -d. -f2 | python3 -c "
+import sys,base64,json
+p = sys.stdin.read() + '=' * 3
+print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=2))
+"
 ```
 
-`sub` never changes — it's still bob throughout. Only `azp` and `aud` move, from
-`kc-basics-client` to `kc-token-exchange-client`.
+**Expected result**: the decoded token shows `"azp": "kc-basics-client"` and
+`"aud": ["kc-token-exchange-client", "account"]` — bob's token, but already naming
+`kc-token-exchange-client` as an audience, thanks to `kc-basics-client`'s audience mapper.
+
+## 2. Exchange it for a kc-token-exchange-client-audienced token
+
+```bash
+curl -s -X POST http://localhost:8080/realms/kc-features-demo/protocol/openid-connect/token \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d client_id=kc-token-exchange-client \
+  -d client_secret=kc-token-exchange-client-secret \
+  -d subject_token="$SUBJECT_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  -d audience=kc-token-exchange-client
+```
+
+**Expected result**: a fresh access token comes back (`"issued_token_type":
+"urn:ietf:params:oauth:token-type:access_token"`). Decode it and compare to the subject token:
+`sub` is unchanged (still bob), but `azp` and `aud` now both read `kc-token-exchange-client` — the
+token has been re-issued as if `kc-token-exchange-client` itself were the party presenting it,
+while still carrying bob's identity and realm roles.
+
+```bash
+EXCHANGED_TOKEN=$(curl -s -X POST http://localhost:8080/realms/kc-features-demo/protocol/openid-connect/token \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d client_id=kc-token-exchange-client \
+  -d client_secret=kc-token-exchange-client-secret \
+  -d subject_token="$SUBJECT_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  -d audience=kc-token-exchange-client \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+echo "$EXCHANGED_TOKEN" | cut -d. -f2 | python3 -c "
+import sys,base64,json
+p = sys.stdin.read() + '=' * 3
+print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=2))
+"
+```
+
+## 3. Confirm the exchanged token actually works
+
+```bash
+curl -s -X POST http://localhost:8080/realms/kc-features-demo/protocol/openid-connect/token/introspect \
+  -d client_id=kc-token-exchange-client \
+  -d client_secret=kc-token-exchange-client-secret \
+  -d token="$EXCHANGED_TOKEN"
+```
+
+**Expected result**: `"active": true`, with `sub` still bob's user id and `azp`/`aud` reading
+`kc-token-exchange-client` — the exchanged token introspects as a genuinely valid token, not just
+a well-formed JWT.
+
+## 4. Denial case: requesting an audience the exchanging client can't obtain
+
+```bash
+curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:8080/realms/kc-features-demo/protocol/openid-connect/token \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d client_id=kc-token-exchange-client \
+  -d client_secret=kc-token-exchange-client-secret \
+  -d subject_token="$SUBJECT_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  -d audience=kc-dpop-client
+```
+
+**Expected result**: `{"error":"invalid_request","error_description":"Requested audience not
+available: kc-dpop-client"}`, `HTTP 400` — `kc-dpop-client` is a real client in the realm, but
+`kc-token-exchange-client` has no audience mapper naming it, so it can't be the `audience` of an
+exchange it performs. See below for what this error actually means.
+
+## Cleanup
+
+```
+podman-compose down
+```
 
 ## How the `audience` parameter actually works (and the mapper it caught us on)
 
