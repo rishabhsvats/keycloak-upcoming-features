@@ -22,7 +22,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 ### Client & Token Security
 4. [DPoP](04-dpop/README.md)
 5. [Federated client authentication](05-federated-client-authentication/README.md)
-6. Standard Token Exchange V2 — *not yet written*
+6. [Standard Token Exchange V2](06-token-exchange-v2/README.md)
 7. JWT Authorization Grant — *not yet written*
 8. FAPI 2.0 — *not yet written*
 

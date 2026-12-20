@@ -38,7 +38,20 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "minimum.acr.value": "silver"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-kc-token-exchange-client",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "kc-token-exchange-client",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "kc-saml-sp",
@@ -84,6 +97,33 @@
         "jwt.credential.issuer": "external-issuer-demo",
         "jwt.credential.sub": "workload-a"
       }
+    },
+    {
+      "clientId": "kc-token-exchange-client",
+      "name": "Chapter 06 - Standard Token Exchange V2",
+      "description": "Confidential client with Standard Token Exchange enabled - the exchange audience kc-basics-client's tokens are pre-audienced for.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-token-exchange-client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-self",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "kc-token-exchange-client",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "identityProviders": [
