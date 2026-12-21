@@ -45,6 +45,13 @@ The Financial-grade API Security Profile — a stricter, standardized set of OAu
 **Token Exchange V2 (Standard Token Exchange, RFC 8693)**:
 The current, fully supported, same-realm, client-to-client token exchange flow — distinct from the deprecated legacy V1 flow, which also covered impersonation and cross-realm/external exchange.
 
+**JWT Authorization Grant (RFC 7523)**:
+A grant type (`urn:ietf:params:oauth:grant-type:jwt-bearer`) trading an externally-issued, signed
+JWT for a Keycloak access token in one token-endpoint call. The trust anchor is an identity
+provider (matched by the JWT's `iss`); the external subject must already be linked to a real
+Keycloak user via a federated identity, or the grant fails. Paired with Token Exchange V2 as the
+recommended replacement for the deprecated legacy external-to-internal token exchange.
+
 **FGAP (Fine-Grained Admin Permissions) V2**:
 The admin authorization model letting specific admin privileges be scoped to specific users/groups/clients/roles, instead of granting broad built-in admin roles.
 

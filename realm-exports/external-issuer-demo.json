@@ -83,6 +83,50 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "contractor-idp-client",
+      "name": "Chapter 07 - external user-token issuer",
+      "description": "Stand-in external identity provider client, used only to mint a real user's access token for the JWT Authorization Grant demo.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": ["web-origins", "acr", "profile", "basic", "email"],
+      "attributes": {
+        "access.token.lifespan": "4"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-kc-features-demo",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "http://localhost:8080/realms/kc-features-demo",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "7c7a6b9e-0000-4000-8000-000000000001",
+      "username": "contractor",
+      "enabled": true,
+      "email": "contractor@example.com",
+      "emailVerified": true,
+      "firstName": "Chris",
+      "lastName": "Contractor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "contractor-password",
+          "temporary": false
+        }
+      ]
     }
   ]
 }
