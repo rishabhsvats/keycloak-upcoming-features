@@ -6,10 +6,14 @@
   "eventsEnabled": true,
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": true,
-  "eventsListeners": ["jboss-logging"],
+  "eventsListeners": [
+    "jboss-logging"
+  ],
   "webAuthnPolicyPasswordlessRpEntityName": "kc-features-demo",
   "webAuthnPolicyPasswordlessRpId": "localhost",
-  "webAuthnPolicyPasswordlessSignatureAlgorithms": ["ES256"],
+  "webAuthnPolicyPasswordlessSignatureAlgorithms": [
+    "ES256"
+  ],
   "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
   "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
@@ -20,9 +24,23 @@
   "browserFlow": "browser-step-up",
   "roles": {
     "realm": [
-      { "name": "kc-admin", "description": "Base realm role: administrative access in the feature-chapter walkthroughs" },
-      { "name": "kc-user", "description": "Base realm role: ordinary user access in the feature-chapter walkthroughs" }
-    ]
+      {
+        "name": "kc-admin",
+        "description": "Base realm role: administrative access in the feature-chapter walkthroughs"
+      },
+      {
+        "name": "kc-user",
+        "description": "Base realm role: ordinary user access in the feature-chapter walkthroughs"
+      }
+    ],
+    "client": {
+      "kc-fapi2-client": [
+        {
+          "name": "fapi2-profile",
+          "description": "Marker role: the fapi-2-dpop-security-profile client policy condition matches on this role, not on the client ID."
+        }
+      ]
+    }
   },
   "clients": [
     {
@@ -33,8 +51,15 @@
       "publicClient": true,
       "directAccessGrantsEnabled": true,
       "standardFlowEnabled": true,
-      "redirectUris": ["http://localhost:8080/*", "http://localhost:4001/callback"],
-      "defaultClientScopes": ["roles", "acr", "profile"],
+      "redirectUris": [
+        "http://localhost:8080/*",
+        "http://localhost:4001/callback"
+      ],
+      "defaultClientScopes": [
+        "roles",
+        "acr",
+        "profile"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "minimum.acr.value": "silver"
@@ -60,7 +85,9 @@
       "protocol": "saml",
       "enabled": true,
       "publicClient": false,
-      "redirectUris": ["http://localhost:4000/saml/acs"],
+      "redirectUris": [
+        "http://localhost:4000/saml/acs"
+      ],
       "attributes": {
         "saml_assertion_consumer_url_post": "http://localhost:4000/saml/acs",
         "saml_name_id_format": "username",
@@ -78,7 +105,10 @@
       "publicClient": true,
       "directAccessGrantsEnabled": true,
       "standardFlowEnabled": false,
-      "defaultClientScopes": ["roles", "profile"],
+      "defaultClientScopes": [
+        "roles",
+        "profile"
+      ],
       "attributes": {
         "dpop.bound.access.tokens": "true"
       }
@@ -139,6 +169,36 @@
         "oauth2.jwt.authorization.grant.enabled": "true",
         "oauth2.jwt.authorization.grant.idp": "external-issuer-demo"
       }
+    },
+    {
+      "clientId": "kc-fapi2-client",
+      "name": "Chapter 08 - FAPI 2.0",
+      "description": "Confidential client subject to the fapi-2-dpop-security-profile client policy: private_key_jwt (client-jwt) authentication, PAR, S256 PKCE, DPoP-bound tokens, PS256 responses, full consent, no implicit grant.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-jwt",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "consentRequired": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "https://fapi2-demo.local/callback"
+      ],
+      "defaultClientScopes": [
+        "roles",
+        "profile"
+      ],
+      "attributes": {
+        "use.jwks.string": "true",
+        "jwks.string": "{\"keys\":[{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"X1hvoSr06a9KjQHcM4OWoEZkGPKyFriTg5QJvN6uWNw\",\"y\":\"WqzOqe1sR-p-pR3vxyFSb320nFoPZxW4P25A-VeuzdE\",\"use\":\"sig\",\"alg\":\"ES256\",\"kid\":\"fapi2-demo-key\"}]}",
+        "pkce.code.challenge.method": "S256",
+        "dpop.bound.access.tokens": "true",
+        "token.endpoint.auth.signing.alg": "ES256",
+        "id.token.signed.response.alg": "PS256",
+        "access.token.signed.response.alg": "PS256"
+      }
     }
   ],
   "identityProviders": [
@@ -175,9 +235,26 @@
       "topLevel": true,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false },
-        { "authenticator": "identity-provider-redirector", "requirement": "ALTERNATIVE", "priority": 25, "userSetupAllowed": false, "authenticatorFlow": false },
-        { "requirement": "ALTERNATIVE", "priority": 30, "authenticatorFlow": true, "flowAlias": "browser-step-up forms" }
+        {
+          "authenticator": "auth-cookie",
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false
+        },
+        {
+          "authenticator": "identity-provider-redirector",
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "authenticatorFlow": true,
+          "flowAlias": "browser-step-up forms"
+        }
       ]
     },
     {
@@ -186,8 +263,18 @@
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        { "requirement": "CONDITIONAL", "priority": 10, "authenticatorFlow": true, "flowAlias": "browser-step-up silver" },
-        { "requirement": "CONDITIONAL", "priority": 20, "authenticatorFlow": true, "flowAlias": "browser-step-up gold" }
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 10,
+          "authenticatorFlow": true,
+          "flowAlias": "browser-step-up silver"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "authenticatorFlow": true,
+          "flowAlias": "browser-step-up gold"
+        }
       ]
     },
     {
@@ -197,8 +284,21 @@
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "conditional-level-of-authentication", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false, "authenticatorConfig": "loa-silver" },
-        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false, "authenticatorFlow": false }
+        {
+          "authenticator": "conditional-level-of-authentication",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticatorConfig": "loa-silver"
+        },
+        {
+          "authenticator": "auth-username-password-form",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false
+        }
       ]
     },
     {
@@ -208,9 +308,28 @@
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "conditional-level-of-authentication", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "authenticatorFlow": false, "authenticatorConfig": "loa-gold" },
-        { "authenticator": "auth-otp-form", "requirement": "ALTERNATIVE", "priority": 20, "userSetupAllowed": false, "authenticatorFlow": false },
-        { "authenticator": "auth-recovery-authn-code-form", "requirement": "ALTERNATIVE", "priority": 21, "userSetupAllowed": false, "authenticatorFlow": false }
+        {
+          "authenticator": "conditional-level-of-authentication",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticatorConfig": "loa-gold"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "priority": 21,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false
+        }
       ]
     }
   ],
@@ -239,7 +358,11 @@
       "firstName": "Alice",
       "lastName": "Admin",
       "credentials": [
-        { "type": "password", "value": "alice-password", "temporary": false },
+        {
+          "type": "password",
+          "value": "alice-password",
+          "temporary": false
+        },
         {
           "type": "otp",
           "userLabel": "Chapter 01 - baseline OTP (used to show 2FA being skipped once a passkey is registered)",
@@ -247,7 +370,11 @@
           "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
         }
       ],
-      "realmRoles": ["kc-admin", "kc-user", "default-roles-kc-features-demo"]
+      "realmRoles": [
+        "kc-admin",
+        "kc-user",
+        "default-roles-kc-features-demo"
+      ]
     },
     {
       "username": "bob",
@@ -257,9 +384,16 @@
       "firstName": "Bob",
       "lastName": "User",
       "credentials": [
-        { "type": "password", "value": "bob-password", "temporary": false }
+        {
+          "type": "password",
+          "value": "bob-password",
+          "temporary": false
+        }
       ],
-      "realmRoles": ["kc-user", "default-roles-kc-features-demo"]
+      "realmRoles": [
+        "kc-user",
+        "default-roles-kc-features-demo"
+      ]
     },
     {
       "username": "contractor",
@@ -268,7 +402,10 @@
       "email": "contractor@kc-features-demo.local",
       "firstName": "Chris",
       "lastName": "Contractor",
-      "realmRoles": ["kc-user", "default-roles-kc-features-demo"],
+      "realmRoles": [
+        "kc-user",
+        "default-roles-kc-features-demo"
+      ],
       "federatedIdentities": [
         {
           "identityProvider": "external-issuer-demo",
@@ -277,5 +414,27 @@
         }
       ]
     }
-  ]
+  ],
+  "clientPolicies": {
+    "policies": [
+      {
+        "name": "fapi-2-dpop-security-profile-policy",
+        "description": "Enforces the built-in fapi-2-dpop-security-profile global client profile on any client carrying the fapi2-profile client role.",
+        "enabled": true,
+        "conditions": [
+          {
+            "condition": "client-roles",
+            "configuration": {
+              "roles": [
+                "fapi2-profile"
+              ]
+            }
+          }
+        ],
+        "profiles": [
+          "fapi-2-dpop-security-profile"
+        ]
+      }
+    ]
+  }
 }

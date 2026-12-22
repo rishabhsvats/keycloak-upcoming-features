@@ -24,7 +24,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 5. [Federated client authentication](05-federated-client-authentication/README.md)
 6. [Standard Token Exchange V2](06-token-exchange-v2/README.md)
 7. [JWT Authorization Grant](07-jwt-authorization-grant/README.md)
-8. FAPI 2.0 — *not yet written*
+8. [FAPI 2.0](08-fapi-2/README.md)
 
 ### Admin & Governance
 9. Fine-Grained Admin Permissions V2 — *not yet written*
