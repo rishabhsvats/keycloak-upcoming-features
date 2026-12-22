@@ -83,62 +83,186 @@ level of detail.
 ```
 podman-compose up -d
 cd 08-fapi-2
-./fapi2-demo.sh
 ```
 
 The client's signing key is a fixed EC P-256 keypair (`fapi2-client-key.pem`, public JWK baked
-into the realm export) so the walkthrough is deterministic — `make-client-assertion.mjs` signs a
-fresh `private_key_jwt` client assertion against it on demand, and `make-dpop-proof.mjs` (copied
-from Chapter 04) signs the DPoP proof.
+into the realm export) so the walkthrough is deterministic. Two small Node scripts (no npm
+dependencies) do the signing on demand: `make-client-assertion.mjs` builds the `private_key_jwt`
+client assertion, and `make-dpop-proof.mjs` (copied from Chapter 04) builds the DPoP proof. Every
+command below is meant to be run in order, in the same shell session — later steps reuse variables
+set by earlier ones.
 
-### Compliant path
+## 1. Build a PKCE pair and a client assertion, then push the authorization request via PAR
 
-```
-=== 1. PAR: push the authorization request, get back a request_uri ===
-{"request_uri":"urn:ietf:params:oauth:request_uri:...","expires_in":60}
+```bash
+BASE=http://localhost:8080/realms/kc-features-demo
 
-=== 2. GET the authorization endpoint with only client_id + request_uri, log in as bob ===
->>> Consent screen shown (first login for bob) -- accepting
-Authorization code obtained (redirect_uri was never actually resolved -- only its Location header was read).
+CODE_VERIFIER="abcdefghij0123456789ABCDEFGHIJ0123456789abc"
+CODE_CHALLENGE=$(printf '%s' "$CODE_VERIFIER" | openssl dgst -binary -sha256 | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+CLIENT_ASSERTION=$(node make-client-assertion.mjs fapi2-client-key.pem "$BASE")
 
-=== 3. Exchange the code at the token endpoint: client_assertion + PKCE verifier + DPoP proof ===
-token_type: DPoP
-access_token alg (header): PS256
-access_token cnf.jkt (DPoP-bound key thumbprint): AS0GBaBd5JgjzK5sWqSYxLYxxK4uqweBwX9HETYB7TE
-access_token azp: kc-fapi2-client
-```
-
-Every requirement in the table above is exercised here at once: the authorization request only
-carries `client_id` + `request_uri` (PAR), the code exchange authenticates with a signed
-`client_assertion` instead of a secret (private_key_jwt), PKCE's `code_verifier` is checked,
-`token_type: DPoP` and `cnf.jkt` show the access token is bound to the caller's key, and the
-token's own header confirms `PS256` (Keycloak auto-applied the FAPI-approved default signing
-algorithm).
-
-### Non-compliant requests, and why each is rejected
-
-```
-=== 4. Rejected: skipping PAR -- hitting /auth with the request inline instead of a request_uri ===
-<p class="instruction">request_uri not included.</p>
-
-=== 5. Rejected: client_assertion signed with HS256 instead of an allowed asymmetric algorithm ===
-{"error":"invalid_client","error_description":"Invalid signature algorithm"}
-
-=== 6. Rejected: a token request with every other requirement met, but no DPoP proof header ===
-{"error":"invalid_request","error_description":"DPoP proof is missing"}
+# A client_assertion's jti is single-use (replay protection) -- so the PAR
+# call is only made once, and both the printed response and REQUEST_URI below
+# come from this same $PAR_RESP, not a second call reusing $CLIENT_ASSERTION.
+PAR_RESP=$(curl -s -X POST "$BASE/protocol/openid-connect/ext/par/request" \
+  -d client_id=kc-fapi2-client \
+  --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
+  --data-urlencode "client_assertion=$CLIENT_ASSERTION" \
+  -d response_type=code \
+  --data-urlencode "redirect_uri=https://fapi2-demo.local/callback" \
+  -d scope=openid \
+  -d code_challenge="$CODE_CHALLENGE" -d code_challenge_method=S256)
+echo "$PAR_RESP"
 ```
 
-- **#4** is `secure-par-content` firing on the authorization endpoint itself: a FAPI 2.0 client
-  can't fall back to the classic inline-query-parameter authorization request at all, even with
-  every other parameter present and valid.
-- **#5** happens before the request even reaches the FAPI-specific `secure-signature-algorithm-signed-jwt`
-  executor — `client-jwt`'s own JWT validator already rejects a `client_assertion` whose `alg`
-  doesn't match the client's configured `token.endpoint.auth.signing.alg` (`ES256` here). Either
-  way, a symmetric algorithm never gets a chance to be the deciding factor: this client has no
-  secret to HMAC with in the first place.
-- **#6** shows the DPoP requirement is independent of everything else: a request can carry a
-  perfectly valid PAR-derived code, PKCE verifier, and client assertion, and still be rejected
-  outright for missing proof-of-possession.
+**Expected result**: `{"request_uri":"urn:ietf:params:oauth:request_uri:...","expires_in":60}`.
+No login has happened yet — this just registers the request's parameters (client assertion
+included) server-side and hands back a one-time reference to them. Extract it:
+
+```bash
+REQUEST_URI=$(echo "$PAR_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['request_uri'])")
+REQUEST_URI_ENC=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$REQUEST_URI")
+```
+
+## 2. GET the authorization endpoint with only `client_id` + `request_uri`, and log in as bob
+
+```bash
+JAR=$(mktemp)
+curl -s -L -c "$JAR" -b "$JAR" -o /tmp/login.html \
+  "$BASE/protocol/openid-connect/auth?client_id=kc-fapi2-client&request_uri=$REQUEST_URI_ENC"
+FORM_ACTION=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/action="//;s/"$//' | sed 's/\&amp;/\&/g')
+
+curl -s --max-redirs 0 -c "$JAR" -b "$JAR" -D - -o /dev/null \
+  --data-urlencode "username=bob" --data-urlencode "password=bob-password" --data-urlencode "login=Sign In" \
+  "$FORM_ACTION"
+```
+
+**Expected result** (first login for bob only — `consentRequired: true` on this client):
+
+```
+Location: http://localhost:8080/realms/kc-features-demo/login-actions/required-action?execution=OAUTH_GRANT&...
+```
+
+None of the authorization request's parameters were ever sent to `/auth` directly — only
+`client_id` and the opaque `request_uri`, exactly what `secure-par-content` requires. If bob had
+already consented on a previous run of this walkthrough, this `Location` header would instead be
+the final redirect from step 3 below, and step 3 could be skipped entirely.
+
+## 3. Accept the consent screen and extract the authorization code
+
+```bash
+curl -s -L -c "$JAR" -b "$JAR" -o /tmp/consent.html \
+  "http://localhost:8080/realms/kc-features-demo/login-actions/required-action?execution=OAUTH_GRANT&client_id=kc-fapi2-client&tab_id=$(grep -oP 'tab_id=\K[^&"]+' /tmp/login.html | head -1)&client_data=$(grep -oP 'client_data=\K[^&"]+' /tmp/login.html | head -1)"
+CONSENT_ACTION=$(grep -o 'action="[^"]*"' /tmp/consent.html | head -1 | sed 's/action="//;s/"$//' | sed 's/\&amp;/\&/g')
+
+CODE=$(curl -s --max-redirs 0 -c "$JAR" -b "$JAR" -D - -o /dev/null \
+  --data-urlencode "accept=Yes" "http://localhost:8080${CONSENT_ACTION}" \
+  | grep -i "^location" | python3 -c "
+import sys, urllib.parse
+loc = sys.stdin.read().split(': ', 1)[1]
+print(urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)['code'][0])
+")
+rm -f "$JAR"
+echo "CODE=$CODE"
+```
+
+**Expected result**: a `code` value, e.g.
+`eb5aa724-0104-ffa1-6b8c-9ef20ecdf8a6.ClmtUkQ44naeMhCk-iEMke3i.5f47d10c-815d-4c37-a43c-72975124b82a`.
+`https://fapi2-demo.local/callback` was never actually resolved — the `Location` header was read
+straight off the response, the same way a real browser-based client would read it off its own
+redirect without a human needing to follow it by hand.
+
+## 4. Exchange the code for a DPoP-bound token set
+
+```bash
+CLIENT_ASSERTION2=$(node make-client-assertion.mjs fapi2-client-key.pem "$BASE")
+DPOP_PROOF=$(node make-dpop-proof.mjs /tmp/fapi2-dpop-key.json POST "$BASE/protocol/openid-connect/token")
+
+TOKEN_RESP=$(curl -s -X POST "$BASE/protocol/openid-connect/token" \
+  -H "DPoP: $DPOP_PROOF" \
+  -d grant_type=authorization_code -d client_id=kc-fapi2-client -d code="$CODE" \
+  --data-urlencode "redirect_uri=https://fapi2-demo.local/callback" -d code_verifier="$CODE_VERIFIER" \
+  --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
+  --data-urlencode "client_assertion=$CLIENT_ASSERTION2")
+
+ACCESS_TOKEN=$(echo "$TOKEN_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+echo "$TOKEN_RESP" | python3 -m json.tool
+echo "$ACCESS_TOKEN" | cut -d. -f2 | python3 -c "
+import sys,base64,json
+p = sys.stdin.read() + '=' * 3
+print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=2))
+"
+```
+
+**Expected result**: `"token_type": "DPoP"`, and the decoded access token shows
+`"cnf": {"jkt": "..."}` (the thumbprint of the key that signed the DPoP proof — proof the token is
+bound to that key, not a bearer token anyone holding it could replay) plus `"azp": "kc-fapi2-client"`,
+`"preferred_username": "bob"`. Decoding the token's own header
+(`echo "$ACCESS_TOKEN" | cut -d. -f1 | ...`) shows `"alg": "PS256"` — Keycloak auto-applied the
+FAPI-approved default signing algorithm, never asked for explicitly in this chapter's realm config.
+
+Every requirement from the executor table above was exercised to get here: PAR (step 1), an https
+redirect URI, private_key_jwt client authentication instead of a secret, PKCE's `code_verifier`,
+consent (step 3), and DPoP binding (this step) — any one of them missing would have failed the
+request, as the next three steps show.
+
+## 5. Rejected: skipping PAR entirely
+
+```bash
+curl -s -G "$BASE/protocol/openid-connect/auth" \
+  --data-urlencode "client_id=kc-fapi2-client" \
+  --data-urlencode "response_type=code" \
+  --data-urlencode "scope=openid" \
+  --data-urlencode "redirect_uri=https://fapi2-demo.local/callback" \
+  --data-urlencode "code_challenge=abc" --data-urlencode "code_challenge_method=S256" \
+  | grep -o '<p class="instruction">[^<]*</p>'
+```
+
+**Expected result**: `<p class="instruction">request_uri not included.</p>` — `secure-par-content`
+fires on the authorization endpoint itself, before login is even reached. A FAPI 2.0 client can't
+fall back to the classic inline-query-parameter authorization request at all, even with every
+other parameter present and otherwise valid.
+
+## 6. Rejected: a client assertion signed with HS256 instead of an allowed asymmetric algorithm
+
+```bash
+CA_HS256=$(node make-client-assertion.mjs fapi2-client-key.pem "$BASE" --alg HS256)
+curl -s -X POST "$BASE/protocol/openid-connect/token" \
+  -d grant_type=client_credentials -d client_id=kc-fapi2-client \
+  --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
+  --data-urlencode "client_assertion=$CA_HS256"
+```
+
+**Expected result**: `{"error":"invalid_client","error_description":"Invalid signature algorithm"}`.
+This is actually caught earlier than the FAPI-specific `secure-signature-algorithm-signed-jwt`
+executor: `client-jwt`'s own validator already rejects an assertion whose `alg` doesn't match the
+client's configured `token.endpoint.auth.signing.alg` (`ES256` here). Either way, a symmetric
+algorithm never gets a chance to be the deciding factor — this client has no shared secret to HMAC
+with in the first place.
+
+## 7. Rejected: every other requirement met, but no DPoP proof header
+
+```bash
+CA3=$(node make-client-assertion.mjs fapi2-client-key.pem "$BASE")
+curl -s -X POST "$BASE/protocol/openid-connect/token" \
+  -d grant_type=authorization_code -d client_id=kc-fapi2-client -d code="irrelevant-dpop-checked-first" \
+  --data-urlencode "redirect_uri=https://fapi2-demo.local/callback" -d code_verifier="$CODE_VERIFIER" \
+  --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
+  --data-urlencode "client_assertion=$CA3"
+```
+
+**Expected result**: `{"error":"invalid_request","error_description":"DPoP proof is missing"}` —
+even with a (deliberately invalid, to show it's never reached) authorization code, a real PKCE
+verifier, and a valid client assertion all present, the missing DPoP proof is caught first. DPoP
+and PAR are both "front-loaded" checks that run before the server even looks at whether the grant
+itself is otherwise valid, which is why this produces a crisp, specific error rather than a vaguer
+`invalid_grant`.
+
+## Cleanup
+
+```
+podman-compose down
+```
 
 ## Gotchas
 
