@@ -22,6 +22,17 @@
     "acr.uri.map": "{\"silver\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport\",\"gold\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken\"}"
   },
   "browserFlow": "browser-step-up",
+  "adminPermissionsEnabled": true,
+  "groups": [
+    {
+      "name": "finance",
+      "path": "/finance"
+    },
+    {
+      "name": "ops",
+      "path": "/ops"
+    }
+  ],
   "roles": {
     "realm": [
       {
@@ -413,6 +424,75 @@
           "userName": "contractor"
         }
       ]
+    },
+    {
+      "username": "dave",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "dave@kc-features-demo.local",
+      "firstName": "Dave",
+      "lastName": "Finance",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dave-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "kc-user",
+        "default-roles-kc-features-demo"
+      ],
+      "groups": [
+        "/finance"
+      ]
+    },
+    {
+      "username": "erin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "erin@kc-features-demo.local",
+      "firstName": "Erin",
+      "lastName": "Ops",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "erin-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "kc-user",
+        "default-roles-kc-features-demo"
+      ],
+      "groups": [
+        "/ops"
+      ]
+    },
+    {
+      "username": "fin-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "fin-admin@kc-features-demo.local",
+      "firstName": "Finance",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fin-admin-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "kc-user",
+        "default-roles-kc-features-demo"
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "query-groups",
+          "query-users"
+        ]
+      }
     }
   ],
   "clientPolicies": {

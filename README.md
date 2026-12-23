@@ -27,7 +27,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 8. [FAPI 2.0](08-fapi-2/README.md)
 
 ### Admin & Governance
-9. Fine-Grained Admin Permissions V2 — *not yet written*
+9. [Fine-Grained Admin Permissions V2](09-admin-permissions-v2/README.md)
 10. Workflows (Identity Governance & Administration) — *not yet written*
 11. Identity Brokering API v2 — *not yet written*
 
