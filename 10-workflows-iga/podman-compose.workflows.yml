@@ -1,0 +1,16 @@
+version: "3.8"
+
+# Compose override for this chapter only. Workflows' background step-runner
+# task (the one that picks up due scheduled steps, like a disable-user step
+# whose "after" delay has elapsed) only checks for work every 12 hours by
+# default, which makes a live walkthrough impractical. This override shortens
+# that poll interval to 10s via the workflow-event-listener SPI's
+# stepRunnerTaskInterval config option, so the chapter's own short "after"
+# delays (seconds, not days) actually fire within the time it takes to read
+# this README.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.workflows.yml up -d
+
+services:
+  keycloak:
+    command: start-dev --import-realm --spi-events-listener--workflow-event-listener--step-runner-task-interval=10s

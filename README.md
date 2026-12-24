@@ -28,7 +28,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 
 ### Admin & Governance
 9. [Fine-Grained Admin Permissions V2](09-admin-permissions-v2/README.md)
-10. Workflows (Identity Governance & Administration) — *not yet written*
+10. [Workflows (Identity Governance & Administration)](10-workflows-iga/README.md)
 11. Identity Brokering API v2 — *not yet written*
 
 ### Operations & High Availability
