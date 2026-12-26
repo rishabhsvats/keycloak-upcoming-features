@@ -1,0 +1,12 @@
+version: "3.8"
+
+# Compose override for this chapter only. Identity Brokering API V2
+# (identity-brokering-api:v2) is a PREVIEW feature, disabled by default even
+# though it's present in RHBK 26.6 - it just needs the flag turned on. No
+# image change needed, unlike the community-Keycloak fallback chapters.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.idp-v2.yml up -d
+
+services:
+  keycloak:
+    command: start-dev --import-realm --features=identity-brokering-api:v2

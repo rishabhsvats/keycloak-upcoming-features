@@ -210,6 +210,53 @@
         "id.token.signed.response.alg": "PS256",
         "access.token.signed.response.alg": "PS256"
       }
+    },
+    {
+      "clientId": "kc-broker-login-client",
+      "name": "Chapter 11 - Identity Brokering API v2",
+      "description": "Public standard-flow client dedicated to driving a real browser login through the external-issuer-demo broker, kept separate from kc-basics-client so Chapter 02's minimum.acr.value doesn't interact with the brokered login path.",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "http://localhost:4002/callback"
+      ],
+      "defaultClientScopes": [
+        "roles",
+        "profile"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-kc-broker-token-client",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "kc-broker-token-client",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "kc-broker-token-client",
+      "name": "Chapter 11 - Identity Brokering API v2 token-retrieval client",
+      "description": "Confidential backend client that calls the v2 external-token endpoint on behalf of a logged-in user's access token - not the client the user logs in with.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-broker-token-client-secret",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "external.token.enabled": "true",
+        "external.token.idp": "external-issuer-demo"
+      }
     }
   ],
   "identityProviders": [
@@ -229,12 +276,13 @@
         "useJwksUrl": "true",
         "validateSignature": "true",
         "supportsClientAssertions": "true",
-        "clientId": "kc-federated-client",
-        "clientSecret": "unused-not-a-real-oauth-login-just-a-trust-anchor",
+        "clientId": "kc-broker-client",
+        "clientSecret": "kc-broker-client-secret",
         "clientAuthMethod": "client_secret_post",
         "jwtAuthorizationGrantEnabled": "true",
         "jwtAuthorizationGrantAssertionReuseAllowed": "false",
-        "jwtAuthorizationGrantMaxAllowedAssertionExpiration": "300"
+        "jwtAuthorizationGrantMaxAllowedAssertionExpiration": "300",
+        "storeTokenInSession": "true"
       }
     }
   ],

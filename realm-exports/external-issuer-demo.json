@@ -109,6 +109,19 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "kc-broker-client",
+      "name": "Chapter 11 - kc-features-demo's own OAuth client on this external IdP",
+      "description": "The client kc-features-demo authenticates as when exchanging a brokered authorization code here, unlike Chapter 05/07's clients which never drive a real standard-flow login.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "kc-broker-client-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/realms/kc-features-demo/broker/external-issuer-demo/endpoint"],
+      "defaultClientScopes": ["web-origins", "acr", "profile", "basic", "email"]
     }
   ],
   "users": [
