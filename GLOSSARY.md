@@ -67,5 +67,16 @@ OpenID's vendor-neutral authorization decision API, letting an external Policy E
 **SCIM (System for Cross-domain Identity Management)**:
 A standard protocol for provisioning users/groups into Keycloak from an external IdP or HR system; Keycloak's native support is inbound only (no outbound push).
 
+**Persistent user sessions**:
+Writing online user/client sessions to the database as well as the in-memory Infinispan cache (GA,
+enabled by default since Keycloak 26) — the mechanism that lets a session outlive a node restart
+or be read by a different node, underpinning **zero-downtime rolling updates**.
+
+**Zero-downtime rolling updates**:
+Upgrading a clustered Keycloak deployment one node at a time, with no node ever serving traffic it
+can't handle correctly — supported and enabled by default since 26.6, built on **persistent user
+sessions** plus graceful HTTP shutdown (`--shutdown-delay`/`--shutdown-timeout`). Verified for a
+given config change via `kc.sh update-compatibility`.
+
 **Stateless mode (Multi-cluster v2)**:
 Storing volatile session/auth-flow state (auth sessions, action tokens, login failure counters) in the database instead of a cross-datacenter replicated Infinispan cache — the mechanism this project's **runbook** for Multi-cluster v2 demonstrates the configuration of.

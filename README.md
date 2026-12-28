@@ -32,7 +32,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 11. [Identity Brokering API v2](11-identity-brokering-api-v2/README.md)
 
 ### Operations & High Availability
-12. Zero-downtime rolling updates — *not yet written*
+12. [Zero-downtime rolling updates](12-zero-downtime-rolling-updates/README.md)
 13. Keycloak Test Framework — *not yet written*
 14. Multi-cluster v2 / stateless mode (runbook, not a live walkthrough) — *not yet written*
 

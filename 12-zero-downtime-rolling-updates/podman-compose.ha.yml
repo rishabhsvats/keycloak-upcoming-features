@@ -1,0 +1,46 @@
+version: "3.8"
+
+# Compose override for this chapter only. Adds a shared Postgres database and
+# a second Keycloak node ("keycloak-b") alongside the base stack's `keycloak`
+# node (called "keycloak-a" in this chapter's README) - the minimum shape
+# needed to show single-host rolling-restart mechanics: two nodes, one shared
+# database, no Infinispan clustering between the two nodes themselves.
+#
+# Start postgres + keycloak-a first and wait for keycloak-a to be ready, THEN
+# start keycloak-b (see README) - starting both at once races to create the
+# realm/schema against the same empty database.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.ha.yml up -d postgres keycloak
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+
+  keycloak:
+    depends_on:
+      - postgres
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+    command: start-dev --import-realm --shutdown-delay=1s --shutdown-timeout=5s
+
+  keycloak-b:
+    image: registry.redhat.io/rhbk/keycloak-rhel9:26.6
+    command: start-dev --shutdown-delay=1s --shutdown-timeout=5s
+    depends_on:
+      - postgres
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+    ports:
+      - "8081:8080"
