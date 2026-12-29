@@ -33,7 +33,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 
 ### Operations & High Availability
 12. [Zero-downtime rolling updates](12-zero-downtime-rolling-updates/README.md)
-13. Keycloak Test Framework — *not yet written*
+13. [Keycloak Test Framework](13-keycloak-test-framework/README.md)
 14. Multi-cluster v2 / stateless mode (runbook, not a live walkthrough) — *not yet written*
 
 ### Interoperability & Standards
