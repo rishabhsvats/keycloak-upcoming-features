@@ -1,0 +1,33 @@
+# Apply on EACH of the two OpenShift clusters. Creates the namespace Keycloak
+# runs in, an OperatorGroup scoping the Operator to that namespace, and a
+# Subscription installing the RHBK Operator from the redhat-operators catalog.
+#
+# installPlanApproval is deliberately Manual: the default (Automatic) lets OLM
+# silently bump the Operator (and the Keycloak image version it deploys) on its
+# own schedule, which is not what you want for a two-cluster deployment that
+# must stay on matching versions on both sites.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keycloak
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: keycloak-operator-group
+  namespace: keycloak
+spec:
+  targetNamespaces:
+    - keycloak
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: keycloak
+spec:
+  channel: stable-v26.6 # pin to this repo's RHBK baseline; bump both clusters together
+  name: rhbk-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual

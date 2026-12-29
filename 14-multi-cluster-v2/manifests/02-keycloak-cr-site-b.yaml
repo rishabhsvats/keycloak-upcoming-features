@@ -1,0 +1,38 @@
+# Apply on CLUSTER B only. Identical to 02-keycloak-cr-site-a.yaml except for
+# additionalOptions.cache-embedded-cluster-name below — see that file's header
+# comment for why everything else must stay byte-for-byte the same.
+apiVersion: k8s.keycloak.org/v2beta1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: keycloak
+spec:
+  instances: 2
+  hostname:
+    hostname: keycloak.example.com # MUST be identical on every site
+  http:
+    tlsSecret: keycloak-tls-secret # same cert (or a cert sharing a SAN) on every site
+  db:
+    vendor: postgres
+    url: jdbc:postgresql://shared-db.example.com:5432/keycloak # the ONE shared, synchronously-replicated DB — see README
+    usernameSecret:
+      name: keycloak-db-secret
+      key: username
+    passwordSecret:
+      name: keycloak-db-secret
+      key: password
+    poolMinSize: 30
+    poolInitialSize: 30
+    poolMaxSize: 30
+  features:
+    enabled:
+      - stateless
+  additionalOptions:
+    - name: cache-embedded-cluster-name
+      value: CLUSTER_B # unique per site — see 02-keycloak-cr-site-a.yaml
+    - name: db-tls-mode
+      value: verify-server
+    - name: log-console-output
+      value: json
+    - name: metrics-enabled
+      value: "true"

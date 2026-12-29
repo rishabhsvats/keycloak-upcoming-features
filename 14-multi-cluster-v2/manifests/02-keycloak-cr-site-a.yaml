@@ -1,0 +1,43 @@
+# Apply on CLUSTER A only. The CR on cluster B (02-keycloak-cr-site-b.yaml) is
+# identical except for additionalOptions.cache-embedded-cluster-name — that is
+# the ONE field that must differ between the two clusters' CRs. Everything
+# else (db.url, hostname, TLS secret) must be byte-for-byte the same on both
+# sites, since both are nodes of the same logical multi-cluster deployment.
+apiVersion: k8s.keycloak.org/v2beta1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: keycloak
+spec:
+  instances: 2
+  hostname:
+    hostname: keycloak.example.com # MUST be identical on every site
+  http:
+    tlsSecret: keycloak-tls-secret # same cert (or a cert sharing a SAN) on every site
+  db:
+    vendor: postgres
+    url: jdbc:postgresql://shared-db.example.com:5432/keycloak # the ONE shared, synchronously-replicated DB — see README
+    usernameSecret:
+      name: keycloak-db-secret
+      key: username
+    passwordSecret:
+      name: keycloak-db-secret
+      key: password
+    # Raised from the single-cluster default: with `stateless`, auth sessions
+    # and action tokens move from Infinispan into this database, so the pool
+    # has to absorb traffic that used to never touch the DB at all.
+    poolMinSize: 30
+    poolInitialSize: 30
+    poolMaxSize: 30
+  features:
+    enabled:
+      - stateless # the multi-cluster v2 feature flag; disabled by default
+  additionalOptions:
+    - name: cache-embedded-cluster-name
+      value: CLUSTER_A # unique per site — see 02-keycloak-cr-site-b.yaml
+    - name: db-tls-mode
+      value: verify-server
+    - name: log-console-output
+      value: json
+    - name: metrics-enabled
+      value: "true"
