@@ -38,7 +38,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 
 ### Interoperability & Standards
 15. [SSF Transmitter support](15-ssf-transmitter/README.md)
-16. OpenID AuthZEN Authorization API 1.0 — *not yet written*
+16. [OpenID AuthZEN Authorization API 1.0](16-authzen/README.md)
 17. Native SCIM 2.0 API — *not yet written*
 
 ## Scope

@@ -273,6 +273,18 @@
         "ssf.enabled": "true",
         "ssf.requireServiceAccount": "true"
       }
+    },
+    {
+      "clientId": "kc-authzen-pdp",
+      "name": "Chapter 16 - AuthZEN PDP",
+      "description": "Confidential, service-account-only client whose Authorization Services engine backs the AuthZEN decision API. Resources/scopes/policies/permissions are created live -- see chapter 16 README.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-authzen-pdp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "authorizationServicesEnabled": true
     }
   ],
   "identityProviders": [

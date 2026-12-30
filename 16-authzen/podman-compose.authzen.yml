@@ -1,0 +1,16 @@
+version: "3.8"
+
+# Compose override for this chapter only. The OpenID AuthZEN Authorization API
+# 1.0 landed as an EXPERIMENTAL feature (Profile.Feature.AUTHZEN, flag
+# `authzen`) in upstream Keycloak 26.7.0 -- it isn't in RHBK 26.6 at all, and
+# it's still experimental in upstream 26.8. This chapter switches to
+# community Keycloak 26.8.2 with the feature explicitly enabled, the same
+# fallback pattern Chapter 15's SSF transmitter chapter (and Chapters 02/05
+# before it) used.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.authzen.yml up -d
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --import-realm --features=authzen
