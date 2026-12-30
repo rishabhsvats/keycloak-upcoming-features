@@ -1,0 +1,34 @@
+version: "3.8"
+
+# Compose override for this chapter only. Both experimental features this
+# chapter needs -- CIMD (`cimd`, shipped upstream in Keycloak 26.6.0) and
+# Resource Indicators / RFC 8707 (`resource-indicators`) -- were CONFIRMED AT
+# RUNTIME to work end-to-end on RHBK 26.6.10 (`registry.redhat.io/rhbk/keycloak-rhel9:26.6`,
+# the same image this project uses everywhere else). Unlike Chapters 15/16,
+# this chapter does NOT need the community Keycloak 26.8.2 fallback -- it only
+# adds the two feature flags on top of the base image/command. See the
+# chapter README's "Version and feature-flag decision" section for how this
+# was verified (the flags being *accepted* at startup is not proof they work;
+# both were exercised against a real token request/response before this
+# conclusion was drawn).
+#
+# This override also adds a second, tiny service (`mcp-client-metadata`) that
+# serves a static Client ID Metadata Document over plain HTTP. Keycloak
+# resolves the CIMD client's `client_id` URL by fetching it from this service
+# by its compose DNS name (`mcp-client-metadata`), the same way it would fetch
+# a real MCP client's metadata document from the client's own public URL.
+#
+# Usage (from the repo root): podman-compose -f podman-compose.yml -f 18-mcp-authz-server/podman-compose.mcp.yml up -d
+
+services:
+  keycloak:
+    command: start-dev --import-realm --features=cimd,resource-indicators
+
+  mcp-client-metadata:
+    image: docker.io/library/python:3.12-alpine
+    working_dir: /srv
+    volumes:
+      - ./18-mcp-authz-server/mcp-client-metadata:/srv:Z
+    command: python3 -m http.server 8000
+    ports:
+      - "8091:8000"

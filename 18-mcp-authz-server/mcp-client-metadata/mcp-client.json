@@ -1,0 +1,8 @@
+{
+  "client_id": "http://mcp-client-metadata:8000/mcp-client.json",
+  "client_name": "MCP Demo Client (CIMD)",
+  "redirect_uris": ["https://mcp-client-demo.local/callback"],
+  "token_endpoint_auth_method": "none",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"]
+}

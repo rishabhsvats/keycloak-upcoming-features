@@ -311,6 +311,73 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "mcp-server",
+      "name": "Chapter 18 - MCP server (resource server)",
+      "description": "Not a real client application -- stands in for an MCP server's identity so Resource Indicators (RFC 8707) has a registered resource-server client to narrow audience against. bearerOnly: nothing ever authenticates as this client directly.",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": true,
+      "attributes": {
+        "resource_url": "https://mcp-server-demo.local/mcp"
+      }
+    },
+    {
+      "clientId": "kc-mcp-client",
+      "name": "Chapter 18 - MCP client",
+      "description": "Public standard-flow + PKCE client standing in for an MCP client. Carries an audience mapper targeting mcp-server and the mcp:* optional scopes. See chapter 18 README.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "consentRequired": false,
+      "redirectUris": [
+        "https://mcp-client-demo.local/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "roles",
+        "profile",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "mcp:tools",
+        "mcp:resources",
+        "mcp:prompts"
+      ],
+      "protocolMappers": [
+        {
+          "name": "mcp-server-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "mcp-server",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "mcp:tools",
+      "protocol": "openid-connect",
+      "description": "MCP scope: lets the token holder call the MCP server's tools capability. Purely a scope marker for this chapter -- no protocol mappers needed beyond appearing in the token's scope claim."
+    },
+    {
+      "name": "mcp:resources",
+      "protocol": "openid-connect",
+      "description": "MCP scope: lets the token holder read the MCP server's resources capability."
+    },
+    {
+      "name": "mcp:prompts",
+      "protocol": "openid-connect",
+      "description": "MCP scope: lets the token holder use the MCP server's prompts capability."
     }
   ],
   "identityProviders": [
@@ -637,6 +704,41 @@
         ],
         "profiles": [
           "fapi-2-dpop-security-profile"
+        ]
+      },
+      {
+        "name": "cimd-mcp-client-policy",
+        "description": "Chapter 18: when an authorization request's client_id is an http(s) URL under one of the trusted demo domains, resolve it as a Client ID Metadata Document instead of a pre-registered client.",
+        "enabled": true,
+        "conditions": [
+          {
+            "condition": "client-id-uri",
+            "configuration": {
+              "client-id-uri-scheme": ["http", "https"],
+              "client-id-uri-allow-permitted-domains": ["mcp-client-metadata"]
+            }
+          }
+        ],
+        "profiles": [
+          "cimd-mcp-client-profile"
+        ]
+      }
+    ]
+  },
+  "clientProfiles": {
+    "profiles": [
+      {
+        "name": "cimd-mcp-client-profile",
+        "description": "Chapter 18: fetches and registers the client from the Client ID Metadata Document the client_id URL points to.",
+        "executors": [
+          {
+            "executor": "client-id-metadata-document",
+            "configuration": {
+              "cimd-allow-http-scheme": true,
+              "cimd-allow-permitted-domains": ["mcp-client-metadata", "mcp-client-demo.local"],
+              "cimd-restrict-same-domain": false
+            }
+          }
         ]
       }
     ]

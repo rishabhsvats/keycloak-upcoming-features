@@ -78,5 +78,21 @@ can't handle correctly — supported and enabled by default since 26.6, built on
 sessions** plus graceful HTTP shutdown (`--shutdown-delay`/`--shutdown-timeout`). Verified for a
 given config change via `kc.sh update-compatibility`.
 
+**MCP (Model Context Protocol)**:
+The wire protocol an AI client uses to talk to a remote tool/resource server. Its authorization spec
+layers OAuth 2.1 on top: the MCP server is a resource server, the MCP client is an OAuth client, and
+some Authorization Server issues the tokens -- the role Keycloak plays in **Chapter 18**. Keycloak
+does not ship an MCP server itself.
+
+**Resource Indicators (RFC 8707)**:
+An OAuth mechanism where the client sends a `resource` parameter naming the exact resource server it
+wants a token for; Keycloak narrows the token's `aud` to that value and rejects unrecognized values
+with `invalid_target`. Experimental in Keycloak (flag `resource-indicators`).
+
+**CIMD (Client ID Metadata Document)**:
+An experimental Keycloak feature (flag `cimd`) letting an OAuth client identify itself by a URL
+(instead of a pre-registered `client_id`) pointing at a small JSON document describing it; Keycloak
+fetches that document on first use and dynamically registers the client from it.
+
 **Stateless mode (Multi-cluster v2)**:
 Storing volatile session/auth-flow state (auth sessions, action tokens, login failure counters) in the database instead of a cross-datacenter replicated Infinispan cache — the mechanism this project's **runbook** for Multi-cluster v2 demonstrates the configuration of.
