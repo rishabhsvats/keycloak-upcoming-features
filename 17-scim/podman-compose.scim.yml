@@ -1,0 +1,20 @@
+version: "3.8"
+
+# Compose override for this chapter only. Keycloak's native SCIM 2.0 API
+# (Profile.Feature.SCIM, flag `scim-api`) landed EXPERIMENTAL in upstream
+# Keycloak 26.6.0, was promoted to PREVIEW in 26.7, and became SUPPORTED and
+# enabled by default (no server flag needed, only a per-realm toggle) in
+# 26.8.0 -- see the README's "Version and feature-flag decision" section.
+#
+# Unlike Chapters 15 and 16, this chapter does NOT need to switch to
+# community Keycloak: confirmed at runtime, RHBK 26.6.10 already ships the
+# `scim-api` feature as an experimental flag, and once enabled the
+# /scim/v2/Users and /scim/v2/Groups endpoints behave identically to what
+# the 26.8 "supported" docs describe. This override only adds the
+# `--features=scim-api` flag on top of the base RHBK 26.6 image/command.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.scim.yml up -d
+
+services:
+  keycloak:
+    command: start-dev --import-realm --features=scim-api

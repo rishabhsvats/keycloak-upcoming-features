@@ -24,6 +24,7 @@
   },
   "browserFlow": "browser-step-up",
   "adminPermissionsEnabled": true,
+  "scimApiEnabled": true,
   "groups": [
     {
       "name": "finance",
@@ -285,6 +286,31 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "authorizationServicesEnabled": true
+    },
+    {
+      "clientId": "kc-scim-client",
+      "name": "Chapter 17 - SCIM provisioning client",
+      "description": "Confidential, service-account-only client standing in for an external IdP/HR system that provisions users and groups into this realm over Keycloak's native SCIM 2.0 API. See chapter 17 README for setup.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-scim-client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "scim-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "http://localhost:8080/realms/kc-features-demo/scim/v2",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "identityProviders": [
@@ -569,8 +595,30 @@
           "query-users"
         ]
       }
+    },
+    {
+      "username": "service-account-kc-scim-client",
+      "enabled": true,
+      "serviceAccountClientId": "kc-scim-client",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
     }
   ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "kc-scim-client",
+        "roles": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    ]
+  },
   "clientPolicies": {
     "policies": [
       {
