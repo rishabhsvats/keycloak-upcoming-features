@@ -19,7 +19,8 @@
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "attributes": {
     "acr.loa.map": "{\"silver\":\"1\",\"gold\":\"2\"}",
-    "acr.uri.map": "{\"silver\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport\",\"gold\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken\"}"
+    "acr.uri.map": "{\"silver\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport\",\"gold\":\"urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken\"}",
+    "ssf.transmitterEnabled": "true"
   },
   "browserFlow": "browser-step-up",
   "adminPermissionsEnabled": true,
@@ -256,6 +257,21 @@
       "attributes": {
         "external.token.enabled": "true",
         "external.token.idp": "external-issuer-demo"
+      }
+    },
+    {
+      "clientId": "kc-ssf-receiver",
+      "name": "Chapter 15 - SSF Transmitter receiver stand-in",
+      "description": "Confidential, service-account-only client standing in for an external SSF Receiver, registers its own POLL stream for the session-revoked CAEP event. See chapter 15 README for setup.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-ssf-receiver-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "ssf.enabled": "true",
+        "ssf.requireServiceAccount": "true"
       }
     }
   ],

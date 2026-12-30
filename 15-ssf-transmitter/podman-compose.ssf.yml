@@ -1,0 +1,16 @@
+version: "3.8"
+
+# Compose override for this chapter only. SSF (Shared Signals Framework)
+# Transmitter support landed as an EXPERIMENTAL feature (Profile.Feature.SSF,
+# flag `ssf`) in upstream Keycloak 26.7.0 -- it isn't in RHBK 26.6 at all, and
+# it's still experimental even in upstream 26.8. This chapter switches to
+# community Keycloak 26.8.2 with the feature explicitly enabled, the same
+# fallback pattern Chapter 05's federated client authentication and Chapter
+# 02's SAML step-up section used.
+#
+# Usage: podman-compose -f ../podman-compose.yml -f podman-compose.ssf.yml up -d
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --import-realm --features=ssf

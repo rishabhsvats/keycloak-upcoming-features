@@ -37,7 +37,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 14. [Multi-cluster v2 / stateless mode](14-multi-cluster-v2/README.md) (runbook, not a live walkthrough)
 
 ### Interoperability & Standards
-15. SSF Transmitter support — *not yet written*
+15. [SSF Transmitter support](15-ssf-transmitter/README.md)
 16. OpenID AuthZEN Authorization API 1.0 — *not yet written*
 17. Native SCIM 2.0 API — *not yet written*
 
