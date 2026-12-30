@@ -76,58 +76,185 @@ hand-picked special case.
 ```
 podman-compose -f podman-compose.yml -f 16-authzen/podman-compose.authzen.yml up -d
 cd 16-authzen
-./authzen-demo.sh
 ```
 
-The script, against the running stack:
-0. **One-time setup**: logs in as realm admin and creates the scopes/resource/policies/permissions
-   described above on `kc-authzen-pdp` (can't be done at import time — see above).
-1. Fetches the AuthZEN discovery document.
-2. Gets a client-credentials token for `kc-authzen-pdp` — the bearer token every AuthZEN call
-   below authenticates with.
-3. **ALLOW**: evaluates whether `alice` can `approve` the `quarterly-report`.
-4. **DENY**: evaluates the same action/resource for `bob`.
-5. Batch-evaluates (`read` + `approve`) for `alice` via the Evaluations API.
-6. Batch-evaluates (`read` + `approve`) for `bob` via the Evaluations API.
-7. Shows that a *user's own* access token (not a service-account token) is rejected with `401` —
-   see "Gotchas" below.
+The full sequence below is also captured in `./authzen-demo.sh` if you'd rather run it in one
+shot. Otherwise, work through the numbered steps below one at a time — each is a small,
+self-contained `curl` snippet you can paste into your terminal, carrying forward the shell
+variables the next step needs.
 
-### Sample output (captured from an actual run against a freshly imported realm)
+```bash
+export BASE="http://localhost:8080"
+export REALM="kc-features-demo"
+export CLIENT_ID="kc-authzen-pdp"
+export CLIENT_SECRET="kc-authzen-pdp-secret"
+```
+
+## 0. One-time setup: configure Authorization Services on `kc-authzen-pdp`
+
+None of this is AuthZEN-specific — it's ordinary Authorization Services config (scopes, a
+resource, role policies, scope permissions) applied over the admin REST API, the same way
+Keycloak's own [AuthZEN playground](https://github.com/keycloak/keycloak-playground/tree/main/authzen)
+sets up its demo realm. It can't be declared in the realm export up front for the same reason
+Chapter 9's FGAP permission isn't (see "What's in the realm" above), so a fresh realm needs this
+one-time setup before any decision call below will return anything but a blanket deny.
+
+```bash
+ADMIN_TOKEN=$(curl -s -X POST "$BASE/realms/master/protocol/openid-connect/token" \
+  -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin \
+  | jq -r .access_token)
+
+CID=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "$BASE/admin/realms/$REALM/clients?clientId=$CLIENT_ID" | jq -r '.[0].id')
+echo "kc-authzen-pdp internal client id: $CID"
+
+AUTHZ="$BASE/admin/realms/$REALM/clients/$CID/authz/resource-server"
+
+# scopes: read, approve
+curl -s -o /dev/null -w "create scope 'read'    -> HTTP %{http_code}\n" -X POST "$AUTHZ/scope" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"name":"read"}'
+curl -s -o /dev/null -w "create scope 'approve' -> HTTP %{http_code}\n" -X POST "$AUTHZ/scope" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"name":"approve"}'
+
+# resource: quarterly-report (type=document, scopes=read+approve)
+curl -s -o /dev/null -w "create resource 'quarterly-report' -> HTTP %{http_code}\n" -X POST "$AUTHZ/resource" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"quarterly-report","type":"document","scopes":[{"name":"read"},{"name":"approve"}]}'
+
+# role policies: kc-user-policy (role kc-user), kc-admin-policy (role kc-admin)
+curl -s -o /dev/null -w "create kc-user-policy  -> HTTP %{http_code}\n" -X POST "$AUTHZ/policy/role" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"kc-user-policy","roles":[{"id":"kc-user"}]}'
+curl -s -o /dev/null -w "create kc-admin-policy -> HTTP %{http_code}\n" -X POST "$AUTHZ/policy/role" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"kc-admin-policy","roles":[{"id":"kc-admin"}]}'
+
+# scope permissions: read-document-permission (kc-user-policy), approve-document-permission (kc-admin-policy)
+curl -s -o /dev/null -w "create read-document-permission    -> HTTP %{http_code}\n" -X POST "$AUTHZ/permission/scope" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"read-document-permission","resources":["quarterly-report"],"scopes":["read"],"policies":["kc-user-policy"],"decisionStrategy":"AFFIRMATIVE"}'
+curl -s -o /dev/null -w "create approve-document-permission -> HTTP %{http_code}\n" -X POST "$AUTHZ/permission/scope" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"approve-document-permission","resources":["quarterly-report"],"scopes":["approve"],"policies":["kc-admin-policy"],"decisionStrategy":"AFFIRMATIVE"}'
+```
+
+**Actual output:**
 
 ```
-=== 0. One-time setup: configure Authorization Services on kc-authzen-pdp ===
-kc-authzen-pdp internal client id: aba36755-dfe9-4331-806f-5171a17fe20c
--- scopes: read, approve --
+kc-authzen-pdp internal client id: 61b7efd5-5598-4c68-a2cc-4145ba8b5e4c
 create scope 'read'    -> HTTP 201
 create scope 'approve' -> HTTP 201
--- resource: quarterly-report (type=document, scopes=read+approve) --
 create resource 'quarterly-report' -> HTTP 201
--- role policies: kc-user-policy (role kc-user), kc-admin-policy (role kc-admin) --
 create kc-user-policy  -> HTTP 201
 create kc-admin-policy -> HTTP 201
--- scope permissions: read-document-permission (kc-user-policy), approve-document-permission (kc-admin-policy) --
 create read-document-permission    -> HTTP 201
 create approve-document-permission -> HTTP 201
+```
 
-=== 1. AuthZEN discovery document ===
+## 1. Fetch the AuthZEN discovery document
+
+Three URLs: the PDP identity (the realm's issuer URL) and the two decision endpoints this chapter
+exercises below.
+
+```bash
+curl -s "$BASE/realms/$REALM/.well-known/authzen-configuration" | jq
+```
+
+**Actual output:**
+
+```json
 {
   "policy_decision_point": "http://localhost:8080/realms/kc-features-demo",
   "access_evaluation_endpoint": "http://localhost:8080/realms/kc-features-demo/authzen/access/v1/evaluation",
   "access_evaluations_endpoint": "http://localhost:8080/realms/kc-features-demo/authzen/access/v1/evaluations"
 }
+```
 
-=== 2. Get kc-authzen-pdp's own bearer token (client_credentials grant) ===
+## 2. Get `kc-authzen-pdp`'s own bearer token
+
+Every AuthZEN call below authenticates with this client-credentials token. As step 7 shows later,
+it specifically has to be *this* client's token — not just any valid access token in the realm.
+
+```bash
+PDP_TOKEN=$(curl -s -X POST "$BASE/realms/$REALM/protocol/openid-connect/token" \
+  -d grant_type=client_credentials -d client_id="$CLIENT_ID" -d client_secret="$CLIENT_SECRET" \
+  | jq -r .access_token)
+echo "access_token acquired (${#PDP_TOKEN} chars)"
+```
+
+**Actual output:**
+
+```
 access_token acquired (1359 chars)
+```
 
-=== 3. ALLOW -- can alice (kc-admin + kc-user) approve the quarterly-report? ===
+## 3. ALLOW — can `alice` (`kc-admin` + `kc-user`) approve the `quarterly-report`?
+
+This is the AuthZEN spec's request shape verbatim: `subject`/`resource`/`action` in,
+`{"decision": ...}` out. `alice` holds `kc-admin`, which backs `approve-document-permission`.
+
+```bash
+curl -s -X POST "$BASE/realms/$REALM/authzen/access/v1/evaluation" \
+  -H "Authorization: Bearer $PDP_TOKEN" -H "Content-Type: application/json" \
+  -H "X-Request-ID: ch16-allow-demo" \
+  -d '{
+    "subject": {"type": "user", "id": "username:alice"},
+    "resource": {"type": "document", "id": "quarterly-report"},
+    "action": {"name": "approve"}
+  }' -w '\nHTTP %{http_code}\n'
+```
+
+**Actual output:**
+
+```
 {"decision":true}
 HTTP 200
+```
 
-=== 4. DENY -- can bob (kc-user only) approve the quarterly-report? ===
+## 4. DENY — can `bob` (`kc-user` only) approve the `quarterly-report`?
+
+Same resource and action, different subject. `bob` lacks `kc-admin`, so
+`approve-document-permission`'s role policy denies him — same request shape, opposite answer.
+
+```bash
+curl -s -X POST "$BASE/realms/$REALM/authzen/access/v1/evaluation" \
+  -H "Authorization: Bearer $PDP_TOKEN" -H "Content-Type: application/json" \
+  -H "X-Request-ID: ch16-deny-demo" \
+  -d '{
+    "subject": {"type": "user", "id": "username:bob"},
+    "resource": {"type": "document", "id": "quarterly-report"},
+    "action": {"name": "approve"}
+  }' -w '\nHTTP %{http_code}\n'
+```
+
+**Actual output:**
+
+```
 {"decision":false}
 HTTP 200
+```
 
-=== 5. Batch (Evaluations API) -- alice: read AND approve ===
+## 5. Batch (Evaluations API) — `alice`: `read` AND `approve`
+
+The Evaluations API fixes `subject`/`resource` once and asks about several actions in one round
+trip. `alice` holds both `kc-user` and `kc-admin`, so both come back `true`.
+
+```bash
+curl -s -X POST "$BASE/realms/$REALM/authzen/access/v1/evaluations" \
+  -H "Authorization: Bearer $PDP_TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "subject": {"type": "user", "id": "username:alice"},
+    "resource": {"type": "document", "id": "quarterly-report"},
+    "evaluations": [
+      {"action": {"name": "read"}},
+      {"action": {"name": "approve"}}
+    ]
+  }' | jq
+```
+
+**Actual output:**
+
+```json
 {
   "evaluations": [
     {
@@ -138,8 +265,29 @@ HTTP 200
     }
   ]
 }
+```
 
-=== 6. Batch (Evaluations API) -- bob: read AND approve ===
+## 6. Batch (Evaluations API) — `bob`: `read` AND `approve`
+
+Same batch shape, `bob` as subject: `read` is still `true` (he has `kc-user`), but `approve` is
+`false` (no `kc-admin`) — a genuine ALLOW/DENY split within one batch response.
+
+```bash
+curl -s -X POST "$BASE/realms/$REALM/authzen/access/v1/evaluations" \
+  -H "Authorization: Bearer $PDP_TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "subject": {"type": "user", "id": "username:bob"},
+    "resource": {"type": "document", "id": "quarterly-report"},
+    "evaluations": [
+      {"action": {"name": "read"}},
+      {"action": {"name": "approve"}}
+    ]
+  }' | jq
+```
+
+**Actual output:**
+
+```json
 {
   "evaluations": [
     {
@@ -150,38 +298,38 @@ HTTP 200
     }
   ]
 }
+```
 
-=== 7. A user's own access token is rejected on 26.8+ (confidential-client-only requirement) ===
+## 7. Rejected: a user's own access token isn't accepted
+
+On 26.8+ the bearer token must belong to a confidential client with Authorization Services
+enabled — `alice`'s own access token (from the public `kc-basics-client`) is rejected outright,
+even though it's a perfectly valid token for other purposes. See "Gotchas" below.
+
+```bash
+USER_TOKEN=$(curl -s -X POST "$BASE/realms/$REALM/protocol/openid-connect/token" \
+  -d grant_type=password -d client_id=kc-basics-client -d username=alice -d password=alice-password \
+  | jq -r .access_token)
+curl -s -X POST "$BASE/realms/$REALM/authzen/access/v1/evaluation" \
+  -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "subject": {"type": "user", "id": "username:alice"},
+    "resource": {"type": "document", "id": "quarterly-report"},
+    "action": {"name": "approve"}
+  }' -w '\nHTTP %{http_code}\n'
+```
+
+**Actual output:**
+
+```
 {"error":"HTTP 401 Unauthorized"}
 HTTP 401
 ```
 
-### The two requests behind steps 3/4, shaped exactly as the AuthZEN spec defines them
-
-ALLOW (`alice`):
+## Cleanup
 
 ```
-curl -s -X POST "http://localhost:8080/realms/kc-features-demo/authzen/access/v1/evaluation" \
-  -H "Authorization: Bearer $PDP_TOKEN" -H "Content-Type: application/json" \
-  -d '{
-    "subject":  {"type": "user", "id": "username:alice"},
-    "resource": {"type": "document", "id": "quarterly-report"},
-    "action":   {"name": "approve"}
-  }'
-# => {"decision":true}
-```
-
-DENY (`bob`, same resource and action):
-
-```
-curl -s -X POST "http://localhost:8080/realms/kc-features-demo/authzen/access/v1/evaluation" \
-  -H "Authorization: Bearer $PDP_TOKEN" -H "Content-Type: application/json" \
-  -d '{
-    "subject":  {"type": "user", "id": "username:bob"},
-    "resource": {"type": "document", "id": "quarterly-report"},
-    "action":   {"name": "approve"}
-  }'
-# => {"decision":false}
+podman-compose -f podman-compose.yml -f 16-authzen/podman-compose.authzen.yml down -v
 ```
 
 ## Key facts and gotchas discovered along the way

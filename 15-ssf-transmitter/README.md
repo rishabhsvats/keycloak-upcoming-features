@@ -86,34 +86,71 @@ it would reject a token missing any other required scope.
 ```
 podman-compose -f podman-compose.yml -f 15-ssf-transmitter/podman-compose.ssf.yml up -d
 cd 15-ssf-transmitter
-./ssf-transmitter-demo.sh
 ```
 
-The script, against the running stack:
-0. **One-time setup**: logs in as realm admin and assigns the `ssf.read`/`ssf.manage` optional
-   client scopes to `kc-ssf-receiver` (see above — this can't be done at import time).
-1. Fetches the SSF discovery document.
-2. Gets a client-credentials token for `kc-ssf-receiver` (scope `ssf.manage ssf.read`) and
-   registers a **POLL** stream for the CAEP `session-revoked` event type.
-3. Logs `alice` in (password + her pre-seeded OTP) and explicitly subscribes her as an SSF
-   *subject* via `POST /ssf/transmitter/subjects/add` — required because this realm's
-   `default_subjects` policy is `NONE` (opt-in delivery; the alternative, `ALL`, would deliver
-   events for every user without an explicit subscription).
-4. Logs `alice` out — **the underlying action** the `session-revoked` CAEP event reports on.
-5. Polls the stream and shows the signed SET that was enqueued.
-6. Decodes the SET and **cryptographically verifies its RS256 signature** against the realm's JWKS
-   (`verify-set.mjs`, built with only Node's built-in `crypto`, no npm dependencies — the same
-   style as Chapter 04's `make-dpop-proof.mjs`).
-7. Acks the SET (`ack` in the next poll body) and polls again to show the queue is now empty.
+The full sequence below is also captured in `./ssf-transmitter-demo.sh` if you'd rather run it in
+one shot. Otherwise, work through the numbered steps below one at a time — each is a small,
+self-contained `curl`/`node` snippet you can paste straight into your terminal, and it carries
+forward the shell variables (`$BASE`, `$STREAM_ID`, ...) the next step needs.
 
-### Sample output (captured from an actual run against a freshly imported realm)
+```bash
+export BASE=http://localhost:8080/realms/kc-features-demo
+export ADMIN_BASE=http://localhost:8080/admin/realms/kc-features-demo
+export TOKEN_URL="$BASE/protocol/openid-connect/token"
+export RECEIVER_CLIENT=kc-ssf-receiver
+export RECEIVER_SECRET=kc-ssf-receiver-secret
+
+# small helper used throughout: pull one or more keys out of a JSON blob on stdin
+json() { python3 -I -c "import json,sys;d=json.load(sys.stdin)
+for k in sys.argv[1:]:
+    d = d[k] if not k.isdigit() else d[int(k)]
+print(d)" "$@"; }
+
+receiver_token() {
+  curl -s -X POST "$TOKEN_URL" -u "$RECEIVER_CLIENT:$RECEIVER_SECRET" \
+    -d grant_type=client_credentials -d scope="ssf.manage ssf.read" | json access_token
+}
+```
+
+## 0. One-time setup: assign the `ssf.read`/`ssf.manage` optional scopes to `kc-ssf-receiver`
+
+These two optional client scopes are created by Keycloak's SSF realm-post-create listener, *after*
+realm import runs — they can't be declared in the realm export (see "What's in the realm" above),
+so a fresh realm needs this one-time admin REST call before `kc-ssf-receiver` can call any
+`/ssf/transmitter/...` endpoint.
+
+```bash
+ADMIN_TOKEN=$(curl -s -X POST http://localhost:8080/realms/master/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin | json access_token)
+CLIENT_UUID=$(curl -s "$ADMIN_BASE/clients?clientId=$RECEIVER_CLIENT" -H "Authorization: Bearer $ADMIN_TOKEN" | json 0 id)
+
+for scope in ssf.manage ssf.read; do
+  SCOPE_ID=$(curl -s "$ADMIN_BASE/client-scopes" -H "Authorization: Bearer $ADMIN_TOKEN" \
+    | python3 -I -c "import json,sys;print([s['id'] for s in json.load(sys.stdin) if s['name']=='$scope'][0])")
+  curl -s -o /dev/null -w "assign $scope -> HTTP %{http_code}\n" -X PUT \
+    "$ADMIN_BASE/clients/$CLIENT_UUID/optional-client-scopes/$SCOPE_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+done
+```
+
+**Actual output:**
 
 ```
-=== 0. One-time setup: assign ssf.read/ssf.manage optional scopes to kc-ssf-receiver ===
 assign ssf.manage -> HTTP 204
 assign ssf.read -> HTTP 204
+```
 
-=== 1. SSF discovery document ===
+## 1. Fetch the SSF discovery document
+
+Standard SSF-flavored discovery — advertises both delivery methods, and the stream/subject/
+verification management endpoints this chapter exercises next.
+
+```bash
+curl -s "$BASE/.well-known/ssf-configuration" | python3 -I -m json.tool
+```
+
+**Actual output:**
+
+```json
 {
     "spec_version": "1_0",
     "issuer": "http://localhost:8080/realms/kc-features-demo",
@@ -129,65 +166,167 @@ assign ssf.read -> HTTP 204
     "add_subject_endpoint": "http://localhost:8080/realms/kc-features-demo/ssf/transmitter/subjects/add",
     "remove_subject_endpoint": "http://localhost:8080/realms/kc-features-demo/ssf/transmitter/subjects/remove",
     "verification_endpoint": "http://localhost:8080/realms/kc-features-demo/ssf/transmitter/verify",
-    "critical_subject_members": ["user"],
+    "critical_subject_members": [
+        "user"
+    ],
     "default_subjects": "NONE",
-    "authorization_schemes": [{"spec_urn": "urn:ietf:rfc:6749"}]
+    "authorization_schemes": [
+        {
+            "spec_urn": "urn:ietf:rfc:6749"
+        }
+    ]
 }
+```
 
-=== 2. Register a POLL stream for the session-revoked CAEP event ===
+## 2. Register a POLL stream for the `session-revoked` CAEP event
+
+`kc-ssf-receiver` authenticates with its own client-credentials token and asks for a **POLL**
+delivery stream (see "Push vs. poll delivery" above for why this chapter avoids PUSH), requesting
+only the CAEP `session-revoked` event type even though the transmitter supports five.
+
+```bash
+RTOKEN=$(receiver_token)
+STREAM=$(curl -s -X POST "$BASE/ssf/transmitter/streams" \
+  -H "Authorization: Bearer $RTOKEN" -H "Content-Type: application/json" \
+  -d '{"delivery":{"method":"urn:ietf:rfc:8936"},"events_requested":["https://schemas.openid.net/secevent/caep/event-type/session-revoked"],"description":"Chapter 15 demo stream"}')
+echo "$STREAM" | python3 -I -m json.tool
+export STREAM_ID=$(echo "$STREAM" | json stream_id)
+```
+
+**Actual output:**
+
+```json
 {
-    "stream_id": "da271cff-5b58-4cd6-9dba-af51dc019fcd",
+    "stream_id": "7f9513f2-7d70-453a-903f-47e78cfa9809",
     "iss": "http://localhost:8080/realms/kc-features-demo",
-    "aud": ["kc-ssf-receiver/da271cff-5b58-4cd6-9dba-af51dc019fcd"],
+    "aud": [
+        "kc-ssf-receiver/7f9513f2-7d70-453a-903f-47e78cfa9809"
+    ],
     "events_supported": [
+        "https://schemas.openid.net/secevent/risc/event-type/account-enabled",
         "https://schemas.openid.net/secevent/risc/event-type/account-disabled",
         "https://schemas.openid.net/secevent/caep/event-type/credential-change",
         "https://schemas.openid.net/secevent/risc/event-type/account-purged",
-        "https://schemas.openid.net/secevent/caep/event-type/session-revoked",
-        "https://schemas.openid.net/secevent/risc/event-type/account-enabled"
+        "https://schemas.openid.net/secevent/caep/event-type/session-revoked"
     ],
-    "events_requested": ["https://schemas.openid.net/secevent/caep/event-type/session-revoked"],
-    "events_delivered": ["https://schemas.openid.net/secevent/caep/event-type/session-revoked"],
+    "events_requested": [
+        "https://schemas.openid.net/secevent/caep/event-type/session-revoked"
+    ],
+    "events_delivered": [
+        "https://schemas.openid.net/secevent/caep/event-type/session-revoked"
+    ],
     "delivery": {
         "method": "urn:ietf:rfc:8936",
-        "endpoint_url": "http://localhost:8080/realms/kc-features-demo/ssf/transmitter/receivers/kc-ssf-receiver/streams/da271cff-5b58-4cd6-9dba-af51dc019fcd/poll"
+        "endpoint_url": "http://localhost:8080/realms/kc-features-demo/ssf/transmitter/receivers/kc-ssf-receiver/streams/7f9513f2-7d70-453a-903f-47e78cfa9809/poll"
     },
     "min_verification_interval": 60,
     "description": "Chapter 15 demo stream"
 }
+```
 
-=== 3. Log alice in and subscribe her as an SSF subject (default_subjects is NONE) ===
-alice's sub: 298c7611-0b29-4de9-8bfb-dd327d953ac7
+## 3. Log `alice` in and subscribe her as an SSF subject
+
+This realm's `default_subjects` policy is `NONE` — a user produces no signal for any receiver
+until explicitly subscribed via `POST /ssf/transmitter/subjects/add`. `alice`'s subject identifier
+comes from her `id_token`'s `sub` claim (not the access token — see Gotchas below for why).
+
+```bash
+OTP=$(node ../generate-otp.mjs 2>/dev/null | tail -1 | awk '{print $1}')
+ALICE_RESP=$(curl -s -X POST "$TOKEN_URL" -d grant_type=password -d client_id=kc-basics-client \
+  -d username=alice -d password=alice-password -d totp="$OTP" -d scope=openid)
+ALICE_SUB=$(echo "$ALICE_RESP" | python3 -I -c "
+import json,sys,base64
+t = json.load(sys.stdin)['id_token']
+p = t.split('.')[1]
+p += '=' * (-len(p) % 4)
+print(json.loads(base64.urlsafe_b64decode(p))['sub'])")
+export ALICE_REFRESH=$(echo "$ALICE_RESP" | json refresh_token)
+echo "alice's sub: $ALICE_SUB"
+
+RTOKEN=$(receiver_token)
+curl -s -w "\nsubjects/add -> HTTP %{http_code}\n" -X POST "$BASE/ssf/transmitter/subjects/add" \
+  -H "Authorization: Bearer $RTOKEN" -H "Content-Type: application/json" \
+  -d '{"stream_id":"'"$STREAM_ID"'","subject":{"format":"iss_sub","iss":"'"$BASE"'","sub":"'"$ALICE_SUB"'"}}'
+```
+
+**Actual output:**
+
+```
+alice's sub: 37e1914e-3baf-44dd-9b5c-eff68fa88a29
 {}
 subjects/add -> HTTP 200
+```
 
-=== 4. Trigger the underlying action: log alice out ===
+## 4. Trigger the underlying action: log `alice` out
+
+This is the real event the `session-revoked` CAEP signal reports on — the SET isn't a synthetic
+test fixture, it's Keycloak observing an actual logout.
+
+```bash
+curl -s -w "logout -> HTTP %{http_code}\n" -o /dev/null -X POST "$BASE/protocol/openid-connect/logout" \
+  -d client_id=kc-basics-client -d refresh_token="$ALICE_REFRESH"
+```
+
+**Actual output:**
+
+```
 logout -> HTTP 204
+```
 
-=== 5. Poll the stream: the dispatcher should have enqueued a signed SET ===
+## 5. Poll the stream: the dispatcher should have enqueued a signed SET
+
+```bash
+sleep 2
+RTOKEN=$(receiver_token)
+POLL1=$(curl -s -X POST "$BASE/ssf/transmitter/receivers/$RECEIVER_CLIENT/streams/$STREAM_ID/poll" \
+  -H "Authorization: Bearer $RTOKEN" -H "Content-Type: application/json" -d '{"maxEvents":5}')
+echo "$POLL1" | python3 -I -m json.tool
+export SET_JTI=$(echo "$POLL1" | python3 -I -c "import json,sys;d=json.load(sys.stdin);print(next(iter(d['sets']),''))")
+export SET_JWT=$(echo "$POLL1" | python3 -I -c "import json,sys;d=json.load(sys.stdin);print(d['sets'].get('$SET_JTI',''))")
+```
+
+**Actual output** (SET truncated for readability — it's one long base64url JWS):
+
+```json
 {
     "sets": {
-        "779a65fd-48f3-8b2a-f5eb-f50aaad3a54a": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAic2VjZXZlbnQrand0Iiwia2lkIiA6ICItT3VYLVhjNTBVajJUbllYZG5ucHBVMTc4M1Z1TFhWdU9TUHI0Rm8xWHVzIn0...(truncated)"
+        "6e6f6716-8445-10c1-58bb-ff2bedf3ed4e": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAic2VjZXZlbnQrand0Iiwia2lkIiA6ICJBQ1JwSDdFT0Y5WVhfTkhteDl5M0lJdkRWZG1uYS1qX1lrNEpZVWprdXVvIn0...(truncated)"
     },
     "moreAvailable": false
 }
+```
 
-=== 6. Decode + cryptographically verify the SET's RS256 signature against the realm's JWKS ===
+## 6. Decode and cryptographically verify the SET's RS256 signature
+
+`verify-set.mjs` fetches `jwks_uri` (the realm's ordinary OIDC certs endpoint — there's no
+separate SSF-only keypair), picks the key matching the SET's `kid`, and verifies the RS256
+signature with only Node's built-in `crypto` module (no npm dependencies — same style as Chapter
+04's `make-dpop-proof.mjs`).
+
+```bash
+node verify-set.mjs "$BASE/protocol/openid-connect/certs" "$SET_JWT"
+```
+
+**Actual output:**
+
+```json
 header: {
   "alg": "RS256",
   "typ": "secevent+jwt",
-  "kid": "-OuX-Xc50Uj2TnYXdnnppU1783VuLXVuOSPr4Fo1Xus"
+  "kid": "ACRpH7EOF9YX_NHmx9y3IIvDVdmna-j_Yk4JYUjkuuo"
 }
 payload: {
-  "jti": "779a65fd-48f3-8b2a-f5eb-f50aaad3a54a",
+  "jti": "6e6f6716-8445-10c1-58bb-ff2bedf3ed4e",
   "iss": "http://localhost:8080/realms/kc-features-demo",
-  "iat": 1798611636,
-  "aud": "kc-ssf-receiver/da271cff-5b58-4cd6-9dba-af51dc019fcd",
+  "iat": 1798618462,
+  "aud": "kc-ssf-receiver/7f9513f2-7d70-453a-903f-47e78cfa9809",
   "events": {
     "https://schemas.openid.net/secevent/caep/event-type/session-revoked": {
-      "event_timestamp": 1798611636,
+      "event_timestamp": 1798618462,
       "initiating_entity": "user",
-      "reason_admin": {"en": "User logout"}
+      "reason_admin": {
+        "en": "User logout"
+      }
     }
   },
   "sub_id": {
@@ -195,23 +334,41 @@ payload: {
     "user": {
       "format": "iss_sub",
       "iss": "http://localhost:8080/realms/kc-features-demo",
-      "sub": "298c7611-0b29-4de9-8bfb-dd327d953ac7"
+      "sub": "37e1914e-3baf-44dd-9b5c-eff68fa88a29"
     },
-    "session": {"format": "opaque", "id": "TBxCBHTq0_o0VWYRFT52WvcT"}
+    "session": {
+      "format": "opaque",
+      "id": "J8UwEHiOkJRQ-SM_l1F4AdQP"
+    }
   },
-  "txn": "21fee9ab-9a4d-4705-8557-8a185028bfec"
+  "txn": "1816e36f-1422-4e3e-9d8f-0614a0a9fc9c"
 }
-signature valid (RS256, kid=-OuX-Xc50Uj2TnYXdnnppU1783VuLXVuOSPr4Fo1Xus): true
+signature valid (RS256, kid=ACRpH7EOF9YX_NHmx9y3IIvDVdmna-j_Yk4JYUjkuuo): true
+```
 
-=== 7. Ack the SET and poll again -- the queue should now be empty ===
+## 7. Ack the SET and poll again — the queue should now be empty
+
+```bash
+RTOKEN=$(receiver_token)
+curl -s -X POST "$BASE/ssf/transmitter/receivers/$RECEIVER_CLIENT/streams/$STREAM_ID/poll" \
+  -H "Authorization: Bearer $RTOKEN" -H "Content-Type: application/json" \
+  -d '{"maxEvents":5,"ack":["'"$SET_JTI"'"]}' | python3 -I -m json.tool
+```
+
+**Actual output:**
+
+```json
 {
     "sets": {},
     "moreAvailable": false
 }
 ```
 
-(Full, untruncated output — including the complete base64url SET — is reproducible by running the
-script; it's trimmed above only for readability.)
+## Cleanup
+
+```
+podman-compose -f podman-compose.yml -f 15-ssf-transmitter/podman-compose.ssf.yml down -v
+```
 
 ## Key facts and gotchas discovered along the way
 
