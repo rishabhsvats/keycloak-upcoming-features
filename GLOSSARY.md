@@ -96,3 +96,6 @@ fetches that document on first use and dynamically registers the client from it.
 
 **Stateless mode (Multi-cluster v2)**:
 Storing volatile session/auth-flow state (auth sessions, action tokens, login failure counters) in the database instead of a cross-datacenter replicated Infinispan cache — the mechanism this project's **runbook** for Multi-cluster v2 demonstrates the configuration of.
+
+**OpenTelemetry tracing**:
+Server-wide (not realm-scoped) emission of distributed traces — one span tree per request, covering HTTP handling, DB queries, and transaction commits — exported over OTLP to a backend like Jaeger. Supported since Keycloak 26.1; enabled via `--tracing-enabled`, distinct from the separate, pre-existing metrics feature (`--metrics-enabled`).

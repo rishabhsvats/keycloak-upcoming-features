@@ -1,0 +1,36 @@
+version: "3.8"
+
+# Compose override for this chapter only. OpenTelemetry tracing (`opentelemetry`
+# feature) shipped PREVIEW in upstream Keycloak 26.0 and was promoted to
+# SUPPORTED, enabled-by-default-feature (still opt-in via --tracing-enabled)
+# in 26.1 -- see the README's "Version decision" section.
+#
+# CONFIRMED AT RUNTIME: RHBK 26.6.10 (`registry.redhat.io/rhbk/keycloak-rhel9:26.6`,
+# the same image this project uses everywhere else) already has the
+# `opentelemetry` feature installed by default (see "Installed features" in
+# the server's own startup log) -- no community-Keycloak fallback needed, and
+# no server feature flag required, just `--tracing-enabled=true`.
+#
+# Unlike every other chapter, this one touches NO realm config -- tracing is a
+# server-wide, not realm-scoped, setting. `--features=cimd` is carried over
+# unchanged from the base realm export's own requirement (Chapter 18's CIMD
+# client policy needs it to import at all; it's unrelated to telemetry).
+#
+# This override also adds a Jaeger v2 all-in-one container (OTel-Collector
+# based, speaks OTLP natively -- Jaeger v1 is EOL as of Dec 2025) as the local
+# trace sink/viewer: OTLP gRPC on 4317, OTLP HTTP on 4318, UI on 16686.
+#
+# Usage (from the repo root): podman-compose -f podman-compose.yml -f 19-telemetry/podman-compose.telemetry.yml up -d
+
+services:
+  keycloak:
+    command: start-dev --import-realm --features=cimd --tracing-enabled=true --tracing-endpoint=http://jaeger:4317
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: docker.io/jaegertracing/jaeger:2.5.0
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"

@@ -42,6 +42,9 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 17. [Native SCIM 2.0 API](17-scim/README.md)
 18. [MCP Authorization Server support](18-mcp-authz-server/README.md)
 
+### Observability & Monitoring
+19. [Telemetry](19-telemetry/README.md)
+
 ## Scope
 
 Out of scope for this project: a shared demo app/UI (chapters are README + curl walkthroughs only), features mentioned only in `keycloak-26-feature-highlights.md`'s trailing notes but not its numbered list (e.g. Organizations, Rotate client secrets), and a live build of chapter 14's multi-cluster deployment (it ships as a ready-to-execute runbook instead).
