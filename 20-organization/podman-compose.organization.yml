@@ -1,0 +1,25 @@
+version: "3.8"
+
+# Compose override for this chapter only. Keycloak Organizations is GA since
+# 26.0 -- no server feature flag needed at all, just the per-realm opt-in
+# (`organizationsEnabled: true`, baked into the realm export -- see the
+# README's "Version decision" section). `--features=cimd` is carried over
+# unchanged: it's needed for the base realm export to import at all since
+# Chapter 18's CIMD client policy, unrelated to Organizations.
+#
+# This chapter also brings up Mailpit, a local SMTP catcher, so the
+# invite-by-email walkthrough step can be verified for real (capturing the
+# actual invite email and its registration link) without a real mail server.
+# Mailpit's web UI is at http://localhost:8025.
+#
+# Usage (from the repo root): podman-compose -f podman-compose.yml -f 20-organization/podman-compose.organization.yml up -d
+
+services:
+  keycloak:
+    command: start-dev --import-realm --features=cimd
+
+  mailpit:
+    image: docker.io/axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"

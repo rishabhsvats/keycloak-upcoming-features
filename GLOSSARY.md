@@ -99,3 +99,6 @@ Storing volatile session/auth-flow state (auth sessions, action tokens, login fa
 
 **OpenTelemetry tracing**:
 Server-wide (not realm-scoped) emission of distributed traces — one span tree per request, covering HTTP handling, DB queries, and transaction commits — exported over OTLP to a backend like Jaeger. Supported since Keycloak 26.1; enabled via `--tracing-enabled`, distinct from the separate, pre-existing metrics feature (`--metrics-enabled`).
+
+**Organization**:
+A tenant inside a realm — its own members, verified email domains, and (optionally) a linked identity provider — giving a single realm real multi-tenancy. GA since Keycloak 26.0, opt-in via the realm attribute `organizationsEnabled`. A member with no local credential and an email matching the organization's domain can be redirected straight to its linked IdP at login; a member who already has a local credential is not.

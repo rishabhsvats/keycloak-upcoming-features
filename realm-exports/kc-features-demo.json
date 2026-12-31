@@ -410,11 +410,18 @@
   "authenticationFlows": [
     {
       "alias": "browser-step-up",
-      "description": "Chapter 02: copy of the built-in browser flow with an added Level-of-Authentication step-up subflow, so a login can be challenged for OTP only when a higher ACR is requested than the session already satisfies.",
+      "description": "Chapter 02: copy of the built-in browser flow with an LoA step-up subflow. Chapter 20 added the \"organization\" authenticator ahead of Cookie for domain-based IdP redirect.",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
       "authenticationExecutions": [
+        {
+          "authenticator": "organization",
+          "requirement": "ALTERNATIVE",
+          "priority": 5,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false
+        },
         {
           "authenticator": "auth-cookie",
           "requirement": "ALTERNATIVE",
@@ -714,8 +721,13 @@
           {
             "condition": "client-id-uri",
             "configuration": {
-              "client-id-uri-scheme": ["http", "https"],
-              "client-id-uri-allow-permitted-domains": ["mcp-client-metadata"]
+              "client-id-uri-scheme": [
+                "http",
+                "https"
+              ],
+              "client-id-uri-allow-permitted-domains": [
+                "mcp-client-metadata"
+              ]
             }
           }
         ],
@@ -735,12 +747,16 @@
             "executor": "client-id-metadata-document",
             "configuration": {
               "cimd-allow-http-scheme": true,
-              "cimd-allow-permitted-domains": ["mcp-client-metadata", "mcp-client-demo.local"],
+              "cimd-allow-permitted-domains": [
+                "mcp-client-metadata",
+                "mcp-client-demo.local"
+              ],
               "cimd-restrict-same-domain": false
             }
           }
         ]
       }
     ]
-  }
+  },
+  "organizationsEnabled": true
 }

@@ -30,6 +30,7 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 9. [Fine-Grained Admin Permissions V2](09-admin-permissions-v2/README.md)
 10. [Workflows (Identity Governance & Administration)](10-workflows-iga/README.md)
 11. [Identity Brokering API v2](11-identity-brokering-api-v2/README.md)
+20. [Organization](20-organization/README.md)
 
 ### Operations & High Availability
 12. [Zero-downtime rolling updates](12-zero-downtime-rolling-updates/README.md)
@@ -47,4 +48,4 @@ Then open the admin console at http://localhost:8080 and log in with `admin` / `
 
 ## Scope
 
-Out of scope for this project: a shared demo app/UI (chapters are README + curl walkthroughs only), features mentioned only in `keycloak-26-feature-highlights.md`'s trailing notes but not its numbered list (e.g. Organizations, Rotate client secrets), and a live build of chapter 14's multi-cluster deployment (it ships as a ready-to-execute runbook instead).
+Out of scope for this project: a shared demo app/UI (chapters are README + curl walkthroughs only), features mentioned only in `keycloak-26-feature-highlights.md`'s trailing notes but not its numbered list (e.g. Rotate client secrets) — Organizations was one of these but is now covered by Chapter 20 — and a live build of chapter 14's multi-cluster deployment (it ships as a ready-to-execute runbook instead).
